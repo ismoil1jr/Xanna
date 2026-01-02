@@ -16,8 +16,16 @@ Including another URLconf
 """
 
 from django.contrib import admin
-from django.urls import path
+from django.urls import path,include
+from payment.views import PaymeCallBackAPIView
+from payment_click.views import ClickWebhookAPIView
+
 
 urlpatterns = [
     path("admin/", admin.site.urls),
+    path("", include("users.router")),
+    path("shop/", include("shop.urls")),
+    path("payment/update/", PaymeCallBackAPIView.as_view()),
+    path("payment/click/update/", ClickWebhookAPIView.as_view()),
 ]
+

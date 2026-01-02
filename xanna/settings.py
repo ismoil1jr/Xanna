@@ -11,6 +11,14 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 """
 
 from pathlib import Path
+from environs import Env
+from django.utils.translation import gettext_lazy as _
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+env = Env()
+env.read_env()
+
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -39,9 +47,41 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "users",
     "rest_framework",
-    'payme',
+    "order",
+    "payment",
+    "payment_click",
+    "shop",
+
+    "payme",
+    'click_up',
+    
 
 ]
+
+
+
+
+PAYME_ID = "payme_test"
+PAYME_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349" # Test Key
+PAYME_ACCOUNT_FIELD = "id"
+PAYME_AMOUNT_FIELD = "total_cost"
+PAYME_ACCOUNT_MODEL = "order.models.Order"
+PAYME_ONE_TIME_PAYMENT = True
+PAYTECH_LICENSE_API_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"
+
+
+# click
+
+CLICK_SERVICE_ID = "your-service-id"
+CLICK_MERCHANT_ID = "your-merchant-id"
+CLICK_SECRET_KEY = "your-secret-key"
+CLICK_ACCOUNT_MODEL = "shop.models.Order" # your order model path.
+CLICK_AMOUNT_FIELD = "total_cost" # your amount field that's belongs to your order model
+
+CLICK_COMMISSION_PERCENT = "(optional int field) your companies comission percent if applicable"
+CLICK_DISABLE_ADMIN = False # (optionally configuration if you want to disable change to True)
+
+
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -106,7 +146,22 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.0/topics/i18n/
 
-LANGUAGE_CODE = "en-us"
+AUTH_USER_MODEL = 'users.User'
+from django.utils.translation import gettext_lazy as _
+LANGUAGE_CODE = "uz"
+
+LANGUAGES = [
+    ('uz', _('Uzbek')),
+    ('ru', _('Russian')),
+]
+
+USE_I18N = True
+USE_TZ = True
+
+LOCALE_PATHS = [
+    BASE_DIR / 'locale',
+]
+
 
 TIME_ZONE = "UTC"
 
