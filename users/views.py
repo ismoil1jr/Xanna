@@ -1,18 +1,344 @@
+# ============================================
+# users/views.py
+# ============================================
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from .serializers import RegisterSerializer
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.parsers import MultiPartParser, FormParser
+from rest_framework_simplejwt.tokens import RefreshToken
 
+from .serializers import (
+    RegisterSerializer, 
+    MeSerializer, 
+    ProfileUpdateSerializer,
+    ChangePasswordSerializer
+)
+
+
+# ============================================
+# AUTH
+# ============================================
 
 class RegisterAPIView(APIView):
+    """
+    RO'YXATDAN O'TISH
+    
+    POST /api/register/
+    
+    Body:
+    {
+        "first_name": "Ism",
+        "last_name": "Familiya",
+        "phone_number": "+998901234567",
+        "email": "email@example.com",  // ixtiyoriy
+        "password1": "parol123",
+        "password2": "parol123"
+    }
+    
+    Response:
+    {
+        "success": true,
+        "message": "Ro'yxatdan o'tish muvaffaqiyatli!",
+        "user": {
+            "id": 1,
+            "phone_number": "+998901234567",
+            "full_name": "Ism Familiya"
+        }
+    }
+    """
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
 
         return Response({
-            "message": "Registered successfully",
-            "user_id": user.id,
-            "is_paid": user.is_paid,
-            "next_step": "payment_required"
+            "success": True,
+            "message": "Ro'yxatdan o'tish muvaffaqiyatli!",
+            "user": {
+                "id": user.id,
+                "phone_number": user.phone_number,
+                "full_name": user.get_full_name()
+            }
         }, status=status.HTTP_201_CREATED)
+
+
+class LogoutAPIView(APIView):
+    """
+    LOGOUT - Tizimdan chiqish
+    
+    POST /api/logout/
+    
+    Body:
+    {
+        "refresh": "refresh_token_here"
+    }
+    """
+    permission_classes = [IsAuthenticated]
+    
+    def post(self, request):
+        try:
+            refresh_token = request.data.get("refresh")
+            
+            if not refresh_token:
+                return Response({
+                    "success": False,
+                    "error": "Refresh token kerak"
+                }, status=status.HTTP_400_BAD_REQUEST)
+            
+            token = RefreshToken(refresh_token)
+            token.blacklist()
+            
+            return Response({
+                "success": True,
+                "message": "Tizimdan muvaffaqiyatli chiqdingiz"
+            })
+            
+        except Exception as e:
+            return Response({
+                "success": False,
+                "error": str(e)
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ============================================
+# PROFILE
+# ============================================
+
+class MeAPIView(APIView):
+    """
+    PROFIL
+    
+    GET /api/me/ - Profilni ko'rish
+    
+    PATCH /api/me/ - Profilni yangilash
+    Yangilash mumkin:
+    - first_name
+    - last_name
+    - email
+    - birth_date (format: YYYY-MM-DD)
+    - gender (male/female)
+    - language (uz/ru/en)
+    - profile_image (file)
+    """
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def get(self, request):
+        """Profilni ko'rish"""
+        serializer = MeSerializer(request.user)
+        return Response({
+            "success": True,
+            "user": serializer.data
+        })
+
+    def patch(self, request):
+        """Profilni yangilash"""
+        # Eski rasmni saqlash (yangi rasm kelsa o'chirish uchun)
+        old_image = request.user.profile_image
+        
+        serializer = ProfileUpdateSerializer(
+            request.user,
+            data=request.data,
+            partial=True
+        )
+        serializer.is_valid(raise_exception=True)
+        
+        # Agar yangi rasm yuklansa, eskisini o'chirish
+        if 'profile_image' in request.data and old_image:
+            old_image.delete(save=False)
+        
+        serializer.save()
+        
+        return Response({
+            "success": True,
+            "message": "Profil yangilandi",
+            "user": MeSerializer(request.user).data
+        })
+
+
+# ============================================
+# PROFILE IMAGE
+# ============================================
+
+class ProfileImageUploadView(APIView):
+    """
+    RASM YUKLASH
+    
+    POST /api/me/image/
+    
+    Body: form-data
+    {
+        "image": <file>
+    }
+    """
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+    
+    def post(self, request):
+        # Rasmni olish
+        image = request.FILES.get('image') or request.FILES.get('profile_image')
+        
+        if not image:
+            return Response({
+                "success": False,
+                "error": "Rasm yuklanmadi"
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Hajm tekshirish (max 5MB)
+        if image.size > 5 * 1024 * 1024:
+            return Response({
+                "success": False,
+                "error": "Rasm hajmi 5MB dan oshmasligi kerak"
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Format tekshirish
+        allowed_types = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp']
+        if image.content_type not in allowed_types:
+            return Response({
+                "success": False,
+                "error": "Faqat JPG, PNG, WEBP formatlar qabul qilinadi"
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Eski rasmni o'chirish
+        if request.user.profile_image:
+            request.user.profile_image.delete(save=False)
+        
+        # Yangi rasm saqlash
+        request.user.profile_image = image
+        request.user.save(update_fields=['profile_image'])
+        
+        return Response({
+            "success": True,
+            "message": "Rasm yuklandi",
+            "profile_image": request.build_absolute_uri(request.user.profile_image.url)
+        })
+
+
+class ProfileImageDeleteView(APIView):
+    """
+    RASMNI O'CHIRISH
+    
+    DELETE /api/me/image/delete/
+    """
+    permission_classes = [IsAuthenticated]
+    
+    def delete(self, request):
+        if request.user.profile_image:
+            request.user.profile_image.delete(save=True)
+            return Response({
+                "success": True,
+                "message": "Rasm o'chirildi"
+            })
+        
+        return Response({
+            "success": False,
+            "error": "Rasm mavjud emas"
+        }, status=status.HTTP_400_BAD_REQUEST)
+
+
+# ============================================
+# PASSWORD
+# ============================================
+
+class ChangePasswordView(APIView):
+    """
+    PAROLNI O'ZGARTIRISH
+    
+    POST /api/me/change-password/
+    
+    Body:
+    {
+        "old_password": "eski_parol",
+        "new_password1": "yangi_parol",
+        "new_password2": "yangi_parol"
+    }
+    """
+    permission_classes = [IsAuthenticated]
+    
+    def post(self, request):
+        serializer = ChangePasswordSerializer(
+            data=request.data,
+            context={'request': request}
+        )
+        serializer.is_valid(raise_exception=True)
+        
+        # Parolni o'zgartirish
+        request.user.set_password(serializer.validated_data['new_password1'])
+        request.user.save(update_fields=['password'])
+        
+        return Response({
+            "success": True,
+            "message": "Parol muvaffaqiyatli o'zgartirildi. Qaytadan login qiling."
+        })
+
+
+# ============================================
+# ACCOUNT
+# ============================================
+
+class AccountDeactivateView(APIView):
+    """
+    AKKAUNTNI DEAKTIVATSIYA QILISH
+    
+    POST /api/me/deactivate/
+    
+    User qaytadan login qila olmaydi, lekin ma'lumotlar saqlanadi.
+    Admin qayta faollashtirishi mumkin.
+    """
+    permission_classes = [IsAuthenticated]
+    
+    def post(self, request):
+        user = request.user
+        user.is_active = False
+        user.save(update_fields=['is_active'])
+        
+        return Response({
+            "success": True,
+            "message": "Akkaunt deaktivatsiya qilindi. Qayta tiklash uchun admin bilan bog'laning."
+        })
+
+
+class AccountDeleteView(APIView):
+    """
+    AKKAUNTNI BUTUNLAY O'CHIRISH
+    
+    DELETE /api/me/delete/
+    
+    Body:
+    {
+        "password": "parol"  // tasdiqlash uchun
+    }
+    
+    ⚠️ DIQQAT: Bu qaytarib bo'lmaydi!
+    """
+    permission_classes = [IsAuthenticated]
+    
+    def delete(self, request):
+        password = request.data.get('password')
+        
+        if not password:
+            return Response({
+                "success": False,
+                "error": "Parolni kiriting"
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        if not request.user.check_password(password):
+            return Response({
+                "success": False,
+                "error": "Parol noto'g'ri"
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # Profil rasmini o'chirish
+        if request.user.profile_image:
+            request.user.profile_image.delete(save=False)
+        
+        # Userni o'chirish
+        user_id = request.user.id
+        request.user.delete()
+        
+        return Response({
+            "success": True,
+            "message": "Akkaunt butunlay o'chirildi",
+            "deleted_user_id": user_id
+        })

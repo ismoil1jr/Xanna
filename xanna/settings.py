@@ -13,6 +13,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 from pathlib import Path
 from environs import Env
 from django.utils.translation import gettext_lazy as _
+from datetime import timedelta
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -33,7 +34,7 @@ SECRET_KEY = "django-insecure-e!r9y(d$h^y(!x*x*)_ayp0ng=adr4mnh*i8^l#r)2(o5^io+1
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['*']
 
 
 # Application definition
@@ -45,27 +46,66 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "users",
+
+    # DRF
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",  # ixtiyoriy, lekin to‘g‘ri
+
+    # Local apps
+    "users",
     "order",
     "payment",
     "payment_click",
+    "payment_payme",
     "shop",
+    "tariffs",
+    "chat",
+    "ai",
 
+    # Payment providers
     "payme",
-    'click_up',
-    
+    "click_up",
+]
 
+SITE_URL = "https://xanna.uz"  # Productionda o'zgartiring
+
+# GROQ API (BEPUL!)
+GROQ_API_KEY = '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'
+
+# Model (opsional, default: llama-3.3-70b-versatile)
+GROQ_MODEL = 'llama-3.3-70b-versatile'
+
+# Boshqa modellar:
+# 'llama-3.3-70b-versatile'  - Eng yaxshi (tavsiya etiladi)
+# 'llama-3.1-70b-versatile'  - Tez va yaxshi
+# 'mixtral-8x7b-32768'       - O'rta darajada# OpenAI API Key
+OPENAI_API_KEY = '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'
+OPENAI_API_KEY = 'deepseek/deepseek-chat'  # yoki boshqa model
+OPENAI_MODEL = 'gpt-3.5-turbo'
+
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
+        'OPTIONS': {'min_length': 6}
+    },
 ]
 
 
-
-
+# ============================================
+# PAYME SOZLAMALARI
+# ============================================
 PAYME_ID = "payme_test"
-PAYME_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349" # Test Key
+PAYME_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"
+
+# ✅ TO'G'RI MODEL
+PAYME_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
+
+# ✅ AMOUNT maydon nomi (tiyin da!)
+PAYME_AMOUNT_FIELD = "amount"
+
+# ✅ ID maydon nomi
 PAYME_ACCOUNT_FIELD = "id"
-PAYME_AMOUNT_FIELD = "total_cost"
-PAYME_ACCOUNT_MODEL = "order.models.Order"
+
 PAYME_ONE_TIME_PAYMENT = True
 PAYTECH_LICENSE_API_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"
 
@@ -75,12 +115,37 @@ PAYTECH_LICENSE_API_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"
 CLICK_SERVICE_ID = "your-service-id"
 CLICK_MERCHANT_ID = "your-merchant-id"
 CLICK_SECRET_KEY = "your-secret-key"
-CLICK_ACCOUNT_MODEL = "shop.models.Order" # your order model path.
+CLICK_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
 CLICK_AMOUNT_FIELD = "total_cost" # your amount field that's belongs to your order model
 
 CLICK_COMMISSION_PERCENT = "(optional int field) your companies comission percent if applicable"
 CLICK_DISABLE_ADMIN = False # (optionally configuration if you want to disable change to True)
 
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": (
+        "rest_framework_simplejwt.authentication.JWTAuthentication",
+    ),
+}
+
+
+
+
+
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(days=60),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=60),
+
+    "AUTH_HEADER_TYPES": ("Bearer",),
+    "AUTH_HEADER_NAME": "HTTP_AUTHORIZATION",
+
+    "USER_ID_FIELD": "id",
+    "USER_ID_CLAIM": "user_id",
+
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
+}
 
 
 MIDDLEWARE = [
@@ -98,7 +163,7 @@ ROOT_URLCONF = "xanna.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],
+        "DIRS": [BASE_DIR / "templates"],
         "APP_DIRS": True,
         "OPTIONS": {
             "context_processors": [
@@ -175,6 +240,9 @@ USE_TZ = True
 
 STATIC_URL = "static/"
 
+MEDIA_URL = "/media/"
+MEDIA_ROOT = BASE_DIR / "media"
+
 
 PAYTECHUZ = {
     'PAYME': {
@@ -186,4 +254,37 @@ PAYTECHUZ = {
         'ONE_TIME_PAYMENT': True,
         'IS_TEST_MODE': True,  # Set to False in production
     }
+}
+
+FRONTEND_URL = 'https://xanna.uz'  # yoki 'http://localhost:3000'
+
+
+# Logging sozlamalari
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose',
+        },
+        'file': {
+            'class': 'logging.FileHandler',
+            'filename': 'payment_debug.log',
+            'formatter': 'verbose',
+        },
+    },
+    'loggers': {
+        'payment_click': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
 }

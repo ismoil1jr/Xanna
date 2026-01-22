@@ -17,15 +17,32 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import path,include
-from payment.views import PaymeCallBackAPIView
 from payment_click.views import ClickWebhookAPIView
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+
 
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("users.router")),
     path("shop/", include("shop.urls")),
-    path("payment/update/", PaymeCallBackAPIView.as_view()),
-    path("payment/click/update/", ClickWebhookAPIView.as_view()),
+    path('api/click/', include('payment_click.urls')),
+    path('api/payme/', include('payment_payme.urls')),
+    path("tariffs/", include("tariffs.router")),
+    path('login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    # path("admin-api/", include("admin_panel.router")),
+    path("api/ai/", include("ai.urls")),
+
 ]
+
+
+from django.conf import settings
+from django.conf.urls.static import static
+
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+
+
 

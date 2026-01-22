@@ -10,5 +10,7 @@ class Order(models.Model):
     payment_method = models.CharField(max_length=255)
     is_paid = models.BooleanField(default=False)
 
+    created_at = models.DateTimeField(auto_now_add=True)
+
 
 

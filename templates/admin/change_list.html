@@ -1,0 +1,167 @@
+{% extends "admin/change_list.html" %}
+{% load i18n admin_urls %}
+
+{% block content %}
+<!-- ============================================ -->
+<!-- PAYMENT STATISTIKA PANELI -->
+<!-- ============================================ -->
+<style>
+    .stats-container {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 12px;
+    }
+    
+    .stat-card {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    
+    .stat-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+    }
+    
+    .stat-card.today {
+        border-left: 4px solid #28a745;
+    }
+    
+    .stat-card.week {
+        border-left: 4px solid #007bff;
+    }
+    
+    .stat-card.month {
+        border-left: 4px solid #6f42c1;
+    }
+    
+    .stat-card.all {
+        border-left: 4px solid #fd7e14;
+    }
+    
+    .stat-card.payme {
+        border-left: 4px solid #00CDCD;
+    }
+    
+    .stat-card.click {
+        border-left: 4px solid #00A1E4;
+    }
+    
+    .stat-card.pending {
+        border-left: 4px solid #ffc107;
+    }
+    
+    .stat-title {
+        font-size: 13px;
+        color: #666;
+        margin-bottom: 8px;
+        font-weight: 500;
+    }
+    
+    .stat-value {
+        font-size: 24px;
+        font-weight: bold;
+        color: #333;
+        margin-bottom: 4px;
+    }
+    
+    .stat-count {
+        font-size: 12px;
+        color: #999;
+    }
+    
+    .stats-section-title {
+        font-size: 16px;
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 15px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #eee;
+    }
+    
+    .stats-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 15px;
+        margin-bottom: 20px;
+    }
+</style>
+
+{% if payment_stats %}
+<div class="stats-container">
+    <!-- ==================== -->
+    <!-- VAQT BO'YICHA -->
+    <!-- ==================== -->
+    <div>
+        <div class="stats-section-title">📊 Vaqt bo'yicha (to'langan)</div>
+        <div class="stats-row">
+            <!-- Bugun -->
+            <div class="stat-card today">
+                <div class="stat-title">📅 Bugun</div>
+                <div class="stat-value">{{ payment_stats.today.total|floatformat:0|default:"0" }} so'm</div>
+                <div class="stat-count">{{ payment_stats.today.count }} ta to'lov</div>
+            </div>
+            
+            <!-- Hafta -->
+            <div class="stat-card week">
+                <div class="stat-title">📆 Shu hafta</div>
+                <div class="stat-value">{{ payment_stats.week.total|floatformat:0|default:"0" }} so'm</div>
+                <div class="stat-count">{{ payment_stats.week.count }} ta to'lov</div>
+            </div>
+            
+            <!-- Oy -->
+            <div class="stat-card month">
+                <div class="stat-title">🗓️ Shu oy</div>
+                <div class="stat-value">{{ payment_stats.month.total|floatformat:0|default:"0" }} so'm</div>
+                <div class="stat-count">{{ payment_stats.month.count }} ta to'lov</div>
+            </div>
+            
+            <!-- Jami -->
+            <div class="stat-card all">
+                <div class="stat-title">💰 Jami</div>
+                <div class="stat-value">{{ payment_stats.all.total|floatformat:0|default:"0" }} so'm</div>
+                <div class="stat-count">{{ payment_stats.all.count }} ta to'lov</div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ==================== -->
+    <!-- PROVIDER BO'YICHA -->
+    <!-- ==================== -->
+    <div>
+        <div class="stats-section-title">🏦 Provider bo'yicha (shu oy)</div>
+        <div class="stats-row">
+            <!-- Payme -->
+            <div class="stat-card payme">
+                <div class="stat-title">💳 Payme</div>
+                <div class="stat-value">{{ payment_stats.payme.total|floatformat:0|default:"0" }} so'm</div>
+                <div class="stat-count">{{ payment_stats.payme.count }} ta to'lov</div>
+            </div>
+            
+            <!-- Click -->
+            <div class="stat-card click">
+                <div class="stat-title">💳 Click</div>
+                <div class="stat-value">{{ payment_stats.click.total|floatformat:0|default:"0" }} so'm</div>
+                <div class="stat-count">{{ payment_stats.click.count }} ta to'lov</div>
+            </div>
+            
+            <!-- Pending -->
+            <div class="stat-card pending">
+                <div class="stat-title">⏳ Kutilmoqda</div>
+                <div class="stat-value">{{ payment_stats.pending.total|floatformat:0|default:"0" }} so'm</div>
+                <div class="stat-count">{{ payment_stats.pending.count }} ta to'lov</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<!-- Asosiy content -->
+{{ block.super }}
+{% endblock %}
