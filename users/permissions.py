@@ -21,12 +21,3 @@ class HasActiveSubscription(BasePermission):
         
         return False
 
-
-class IsVerified(BasePermission):
-    """Faqat tasdiqlangan userlar"""
-    message = "Akkauntingiz tasdiqlanmagan."
-
-    def has_permission(self, request, view):
-        if not request.user or not request.user.is_authenticated:
-            return False
-        return request.user.is_verified
