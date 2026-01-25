@@ -67,7 +67,7 @@ INSTALLED_APPS = [
     "click_up",
 ]
 
-SITE_URL = "https://xanna.uz"  # Productionda o'zgartiring
+SITE_URL = "http://xannaofficial.uz/me/"  # Productionda o'zgartiring
 
 # GROQ API (BEPUL!)
 GROQ_API_KEY = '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'
@@ -94,32 +94,25 @@ AUTH_PASSWORD_VALIDATORS = [
 # ============================================
 # PAYME SOZLAMALARI
 # ============================================
-PAYME_ID = "payme_test"
-PAYME_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"
-
-# ✅ TO'G'RI MODEL
+PAYME_ID = "payme_test"  # Real ID qo'ying
+PAYME_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"  # Real key qo'ying
 PAYME_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
-
-# ✅ AMOUNT maydon nomi (tiyin da!)
 PAYME_AMOUNT_FIELD = "amount"
-
-# ✅ ID maydon nomi
 PAYME_ACCOUNT_FIELD = "id"
-
 PAYME_ONE_TIME_PAYMENT = True
 PAYTECH_LICENSE_API_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"
 
 
-# click
-
-CLICK_SERVICE_ID = "your-service-id"
-CLICK_MERCHANT_ID = "your-merchant-id"
-CLICK_SECRET_KEY = "your-secret-key"
+# ============================================
+# CLICK SOZLAMALARI
+# ============================================
+CLICK_SERVICE_ID = "your-service-id"  # Real ID qo'ying
+CLICK_MERCHANT_ID = "your-merchant-id"  # Real ID qo'ying
+CLICK_SECRET_KEY = "your-secret-key"  # Real key qo'ying
 CLICK_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
-CLICK_AMOUNT_FIELD = "total_cost" # your amount field that's belongs to your order model
+CLICK_AMOUNT_FIELD = "amount"  # ✅ TUZATILDI
+CLICK_DISABLE_ADMIN = False
 
-CLICK_COMMISSION_PERCENT = "(optional int field) your companies comission percent if applicable"
-CLICK_DISABLE_ADMIN = False # (optionally configuration if you want to disable change to True)
 
 
 REST_FRAMEWORK = {
