@@ -94,13 +94,17 @@ AUTH_PASSWORD_VALIDATORS = [
 # ============================================
 # PAYME SOZLAMALARI
 # ============================================
-PAYME_ID = "payme_test"  # Real ID qo'ying
-PAYME_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"  # Real key qo'ying
+PAYME_ID = "69770a0b3e67b0fda21605fa"
+PAYME_KEY = "U6aZsbbU3eB&31874EguQktb3dvDKTvF#puB"
+
+# PRODUCTION rejim uchun (tayyor bo'lganda almashtiring):
+# PAYME_ID = "69770a0b3e67b0fda21605fa"
+# PAYME_KEY = "phDeSOpsyeiHc6u99K8pIbQ93yNpW1RVdjtY"
+
 PAYME_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
 PAYME_AMOUNT_FIELD = "amount"
 PAYME_ACCOUNT_FIELD = "id"
 PAYME_ONE_TIME_PAYMENT = True
-PAYTECH_LICENSE_API_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"
 
 
 # ============================================
@@ -257,7 +261,7 @@ PAYTECHUZ = {
     }
 }
 
-FRONTEND_URL = 'https://xanna.uz'  # yoki 'http://localhost:3000'
+FRONTEND_URL = 'http://xannaofficial.uz/'  # yoki 'http://localhost:3000'
 
 
 # Logging sozlamalari
