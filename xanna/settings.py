@@ -67,7 +67,7 @@ INSTALLED_APPS = [
     "click_up",
 ]
 
-SITE_URL = "http://xannaofficial.uz/me/"  # Productionda o'zgartiring
+SITE_URL = "http://xannaofficial.uz"  # Productionda o'zgartiring
 
 # GROQ API (BEPUL!)
 GROQ_API_KEY = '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'
@@ -95,27 +95,27 @@ AUTH_PASSWORD_VALIDATORS = [
 # PAYME SOZLAMALARI
 # ============================================
 PAYME_ID = "69770a0b3e67b0fda21605fa"
-PAYME_KEY = "U6aZsbbU3eB&31874EguQktb3dvDKTvF#puB"
+PAYME_KEY = "U6aZsbbU3eB&31874EguQktb3dvDKTvF#puB"  # TEST KEY
 
-# PRODUCTION rejim uchun (tayyor bo'lganda almashtiring):
-# PAYME_ID = "69770a0b3e67b0fda21605fa"
+# PRODUCTION uchun (tayyor bo'lganda):
 # PAYME_KEY = "phDeSOpsyeiHc6u99K8pIbQ93yNpW1RVdjtY"
 
 PAYME_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
 PAYME_AMOUNT_FIELD = "amount"
 PAYME_ACCOUNT_FIELD = "id"
 PAYME_ONE_TIME_PAYMENT = True
-PAYTECH_LICENSE_API_KEY = "your-paytech-license-api-key"  # Real
+
 
 # ============================================
 # CLICK SOZLAMALARI
 # ============================================
-CLICK_SERVICE_ID = "your-service-id"  # Real ID qo'ying
-CLICK_MERCHANT_ID = "your-merchant-id"  # Real ID qo'ying
-CLICK_SECRET_KEY = "your-secret-key"  # Real key qo'ying
+CLICK_SERVICE_ID = "your-service-id"      # Click'dan oling
+CLICK_MERCHANT_ID = "your-merchant-id"    # Click'dan oling  
+CLICK_SECRET_KEY = "your-secret-key"      # Click'dan oling
 CLICK_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
-CLICK_AMOUNT_FIELD = "amount"  # ✅ TUZATILDI
+CLICK_AMOUNT_FIELD = "amount"
 CLICK_DISABLE_ADMIN = False
+
 
 
 
@@ -248,23 +248,12 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 
 
-
-PAYTECHUZ = {
-    'PAYME': {
-        'PAYME_ID': 'your_payme_id',
-        'PAYME_KEY': 'your_payme_key',
-        'ACCOUNT_MODEL': 'payment.models.Invoice',  #  Your invoice model
-        'ACCOUNT_FIELD': 'id',
-        'AMOUNT_FIELD': 'amount',
-        'ONE_TIME_PAYMENT': True,
-        'IS_TEST_MODE': True,  # Set to False in production
-    }
-}
-
 FRONTEND_URL = 'http://xannaofficial.uz/'  # yoki 'http://localhost:3000'
 
 
-# Logging sozlamalari
+# ============================================
+# LOGGING (Payme uchun ham qo'shildi)
+# ============================================
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -287,6 +276,11 @@ LOGGING = {
     },
     'loggers': {
         'payment_click': {
+            'handlers': ['console', 'file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'payment_payme': {  # ✅ PAYME UCHUN QO'SHILDI
             'handlers': ['console', 'file'],
             'level': 'INFO',
             'propagate': False,

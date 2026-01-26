@@ -53,7 +53,7 @@ class ClickPayView(APIView):
     📱 TELEFON: Click ilovasiga o'tadi (agar ilova o'rnatilgan bo'lsa)
     💻 KOMPYUTER: Click web sahifasiga o'tadi
     """
-    # permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated]
     
     def get(self, request, tariff_id):
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
