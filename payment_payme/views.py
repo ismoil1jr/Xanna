@@ -3,7 +3,7 @@
 # ============================================
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated,AllowAny
 from django.shortcuts import get_object_or_404, redirect
 from django.conf import settings
 from django.utils import timezone
@@ -48,7 +48,7 @@ class PaymePayView(APIView):
     📱 TELEFON: Payme ilovasiga o'tadi (agar ilova o'rnatilgan bo'lsa)
     💻 KOMPYUTER: Payme web sahifasiga (checkout.paycom.uz) o'tadi
     """
-    permission_classes = []
+    permission_classes = [AllowAny]
     
     def get(self, request, tariff_id):
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
