@@ -48,7 +48,7 @@ class PaymePayView(APIView):
     📱 TELEFON: Payme ilovasiga o'tadi (agar ilova o'rnatilgan bo'lsa)
     💻 KOMPYUTER: Payme web sahifasiga (checkout.paycom.uz) o'tadi
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = []
     
     def get(self, request, tariff_id):
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
