@@ -105,7 +105,7 @@ PAYME_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
 PAYME_AMOUNT_FIELD = "amount"
 PAYME_ACCOUNT_FIELD = "id"
 PAYME_ONE_TIME_PAYMENT = True
-
+PAYTECH_LICENSE_API_KEY = "your-paytech-license-api-key"  # Real
 
 # ============================================
 # CLICK SOZLAMALARI
