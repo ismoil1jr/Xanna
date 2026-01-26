@@ -97,7 +97,10 @@ class PaymePayView(APIView):
                 'error': f"To'lov tizimida xatolik: {str(e)}"
             }, status=500)
 
+from django.views.decorators.csrf import csrf_exempt
+from django.utils.decorators import method_decorator
 
+@method_decorator(csrf_exempt, name='dispatch')
 class PaymeWebhookAPIView(PaymeWebHookAPIView):
     """
     PAYME WEBHOOK

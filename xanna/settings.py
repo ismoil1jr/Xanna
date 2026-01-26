@@ -50,6 +50,8 @@ INSTALLED_APPS = [
     # DRF
     "rest_framework",
     "rest_framework_simplejwt.token_blacklist",  # ixtiyoriy, lekin to‘g‘ri
+    'corsheaders',  # ← Qo'shing
+
 
     # Local apps
     "users",
@@ -147,6 +149,7 @@ SIMPLE_JWT = {
 
 
 MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',  # ← ENG BIRINCHI qo'shing!
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -288,3 +291,22 @@ LOGGING = {
         },
     },
 }
+
+
+
+
+# CORS sozlamalari
+CORS_ALLOW_ALL_ORIGINS = True  # Yoki maxsus domainlar
+
+# Payme webhook uchun CSRF o'chirish
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+]
