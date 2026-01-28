@@ -97,7 +97,7 @@ AUTH_PASSWORD_VALIDATORS = [
 # PAYME SOZLAMALARI
 # ============================================
 PAYME_ID = "69770a0b3e67b0fda21605fa"
-PAYME_KEY = "U6aZsbbU3eB&31874EguQktb3dvDKTvF#puB"  # TEST KEY
+PAYME_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"  # TEST KEY
 
 # PRODUCTION uchun (tayyor bo'lganda):
 # PAYME_KEY = "phDeSOpsyeiHc6u99K8pIbQ93yNpW1RVdjtY"
@@ -105,7 +105,7 @@ PAYME_KEY = "U6aZsbbU3eB&31874EguQktb3dvDKTvF#puB"  # TEST KEY
 PAYME_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
 PAYME_AMOUNT_FIELD = "amount"
 PAYME_ACCOUNT_FIELD = "order_id"
-PAYTECH_LICENSE_API_KEY = "U6aZsbbU3eB&31874EguQktb3dvDKTvF#puB"
+PAYTECH_LICENSE_API_KEY = "29925a1d-82f8-4b52-9113-e51e8d08e349"
 PAYME_ONE_TIME_PAYMENT = True
 
 
