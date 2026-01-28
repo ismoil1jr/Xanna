@@ -294,11 +294,17 @@ LOGGING = {
 
 
 
-
-# CORS sozlamalari
-CORS_ALLOW_ALL_ORIGINS = True  # Yoki maxsus domainlar
-
-# Payme webhook uchun CSRF o'chirish
+# CORS sozlamalari - OXIRIGA qo'shing
+CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_METHODS = [
+    'DELETE',
+    'GET',
+    'OPTIONS',
+    'PATCH',
+    'POST',
+    'PUT',
+]
 CORS_ALLOW_HEADERS = [
     'accept',
     'accept-encoding',
@@ -310,3 +316,4 @@ CORS_ALLOW_HEADERS = [
     'x-csrftoken',
     'x-requested-with',
 ]
+
