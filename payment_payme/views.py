@@ -1,5 +1,5 @@
 # ============================================
-# payment_payme/views.py - TO'G'RILANGAN
+# payment_payme/views.py - TO'LIQ TUZATILGAN
 # ============================================
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -7,6 +7,8 @@ from rest_framework.permissions import IsAuthenticated
 from django.shortcuts import get_object_or_404, redirect
 from django.conf import settings
 from django.utils import timezone
+from django.views.decorators.csrf import csrf_exempt
+from django.utils.decorators import method_decorator
 import logging
 
 from payme import Payme
@@ -24,17 +26,8 @@ payme = Payme(payme_id=settings.PAYME_ID)
 def is_mobile(request):
     """Foydalanuvchi mobil qurilmadan kirganini aniqlash"""
     user_agent = request.META.get('HTTP_USER_AGENT', '').lower()
-    
-    mobile_keywords = [
-        'android', 'iphone', 'ipad', 'ipod', 'mobile', 
-        'phone', 'tablet', 'opera mini', 'opera mobi'
-    ]
-    
-    for keyword in mobile_keywords:
-        if keyword in user_agent:
-            return True
-    
-    return False
+    mobile_keywords = ['android', 'iphone', 'ipad', 'mobile', 'phone']
+    return any(kw in user_agent for kw in mobile_keywords)
 
 
 class PaymePayView(APIView):
@@ -43,26 +36,26 @@ class PaymePayView(APIView):
     
     GET /api/payme/pay/<tariff_id>/
     
-    ⚠️ User login qilgan bo'lishi SHART!
-    Chunki qaysi user to'laganini bilishimiz kerak.
+    User login qilgan bo'lishi SHART!
     """
-    permission_classes = [IsAuthenticated]  # ✅ User login bo'lishi SHART
+    permission_classes = [IsAuthenticated]
     
     def get(self, request, tariff_id):
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
         
         # ============================================
         # 1. ORDER YARATISH
+        # Amount TIYINDA saqlanadi (so'm * 100)
         # ============================================
         order = PaymentTransaction.objects.create(
-            user=request.user,  # ✅ Login qilgan user
+            user=request.user,
             tariff=tariff,
-            amount=int(tariff.price * 100),  # Tiyinda
+            amount=int(tariff.price * 100),  # TIYINDA: 47000 so'm = 4700000 tiyin
             provider='payme',
             status='pending'
         )
         
-        logger.info(f"[PAYME] Order: ID={order.id}, User={request.user.id}, Tariff={tariff.id}, Amount={tariff.price}")
+        logger.info(f"[PAYME] Order: ID={order.id}, User={request.user.id}, Tariff={tariff.id}, Amount={order.amount} tiyin")
         
         # ============================================
         # 2. PAYMENT URL YARATISH
@@ -71,15 +64,14 @@ class PaymePayView(APIView):
             site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
             return_url = f"{site_url}/payment/success/"
             
-            # Payme URL yaratish
+            # Payme URL yaratish (amount SO'MDA - kutubxona o'zi tiyinga o'giradi)
             payment_url = payme.initializer.generate_pay_link(
                 id=order.id,
-                amount=int(tariff.price),  # So'mda
+                amount=int(tariff.price),  # SO'MDA: 47000
                 return_url=return_url
             )
             
-            # Log
-            device = "📱 Mobil" if is_mobile(request) else "💻 Kompyuter"
+            device = "Mobil" if is_mobile(request) else "Kompyuter"
             logger.info(f"[PAYME] {device} - Redirect: {payment_url}")
             
             # ============================================
@@ -97,8 +89,6 @@ class PaymePayView(APIView):
                 'error': f"To'lov tizimida xatolik: {str(e)}"
             }, status=500)
 
-from django.views.decorators.csrf import csrf_exempt
-from django.utils.decorators import method_decorator
 
 @method_decorator(csrf_exempt, name='dispatch')
 class PaymeWebhookAPIView(PaymeWebHookAPIView):
@@ -112,7 +102,7 @@ class PaymeWebhookAPIView(PaymeWebHookAPIView):
     """
     
     def successfully_payment(self, params, transaction):
-        """✅ TO'LOV MUVAFFAQIYATLI"""
+        """TO'LOV MUVAFFAQIYATLI"""
         logger.info(f"[PAYME WEBHOOK] To'lov keldi: {transaction.transaction_id}")
         
         try:
@@ -133,13 +123,13 @@ class PaymeWebhookAPIView(PaymeWebHookAPIView):
         order.status = 'paid'
         order.provider_invoice_id = str(transaction.transaction_id)
         order.save(update_fields=['status', 'provider_invoice_id'])
-        logger.info(f"[PAYME] ✅ Order PAID: {order.id}")
+        logger.info(f"[PAYME] Order PAID: {order.id}")
         
         # Obuna aktivlashtirish
         self._activate_subscription(order.user, order.tariff)
     
     def cancelled_payment(self, params, transaction):
-        """❌ TO'LOV BEKOR QILINDI"""
+        """TO'LOV BEKOR QILINDI"""
         logger.info(f"[PAYME WEBHOOK] Bekor: {transaction.transaction_id}")
         
         try:
@@ -154,7 +144,7 @@ class PaymeWebhookAPIView(PaymeWebHookAPIView):
             logger.error(f"[PAYME ERROR] {e}")
     
     def _activate_subscription(self, user, tariff):
-        """💳 OBUNANI AKTIVLASHTIRISH"""
+        """OBUNANI AKTIVLASHTIRISH"""
         now = timezone.now()
         
         logger.info(f"[SUBSCRIPTION] User={user.id}, Tariff={tariff.name}, Days={tariff.duration_days}")
@@ -171,7 +161,7 @@ class PaymeWebhookAPIView(PaymeWebHookAPIView):
             new_expires = old_expires + tariff.get_duration_timedelta()
             active_sub.expires_at = new_expires
             active_sub.save(update_fields=['expires_at'])
-            logger.info(f"[SUBSCRIPTION] ✅ UZAYTIRILDI: +{tariff.duration_days} kun")
+            logger.info(f"[SUBSCRIPTION] UZAYTIRILDI: +{tariff.duration_days} kun")
         else:
             # YANGI OBUNA
             ClientTariff.objects.filter(user=user, status='active').update(status='expired')
@@ -182,4 +172,4 @@ class PaymeWebhookAPIView(PaymeWebHookAPIView):
                 status='active',
                 expires_at=new_expires
             )
-            logger.info(f"[SUBSCRIPTION] ✅ YANGI OBUNA: {tariff.duration_days} kun")
+            logger.info(f"[SUBSCRIPTION] YANGI OBUNA: {tariff.duration_days} kun")
