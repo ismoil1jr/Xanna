@@ -292,10 +292,7 @@ LOGGING = {
     },
 }
 
-
-bashnano /root/project/Xanna/xanna/settings.py
-CORS sozlamalarini quyidagiga o'zgartiring:
-python# ============================================
+# ============================================
 # CORS SOZLAMALARI
 # ============================================
 CORS_ALLOW_ALL_ORIGINS = True
