@@ -3,14 +3,13 @@
 # ============================================
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated,AllowAny
 from django.shortcuts import get_object_or_404, redirect
 from django.conf import settings
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 import logging
-
 from payme import Payme
 from payme.views import PaymeWebHookAPIView
 
@@ -100,7 +99,8 @@ class PaymeWebhookAPIView(PaymeWebHookAPIView):
     Payme serveri bu URL'ga to'lov natijasini yuboradi.
     Webhook URL: https://xannaofficial.uz/api/payme/webhook/
     """
-    
+    authentication_classes = []          # 🔥 MUHIM
+    permission_classes = [AllowAny]
     def successfully_payment(self, params, transaction):
         """TO'LOV MUVAFFAQIYATLI"""
         logger.info(f"[PAYME WEBHOOK] To'lov keldi: {transaction.transaction_id}")
