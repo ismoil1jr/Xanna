@@ -292,9 +292,9 @@ LOGGING = {
     },
 }
 
+SECURE_SSL_REDIRECT = False
 
 
-APPEND_SLASH = False
 
 # ============================================
 # CORS SOZLAMALARI
@@ -313,25 +313,31 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 CORS_ALLOW_METHODS = [
-    "DELETE",
     "GET",
-    "OPTIONS",
-    "PATCH",
     "POST",
     "PUT",
+    "PATCH",
+    "DELETE",
+    "OPTIONS",
 ]
 
 CORS_ALLOW_HEADERS = [
+    "accept",
+    "accept-encoding",
     "authorization",
     "content-type",
-    "x-requested-with",
-    "upgrade-insecure-requests",
-    "accept",
     "origin",
     "user-agent",
+    "x-requested-with",
     "cache-control",
+    "pragma",
     "x-csrftoken",
+    "referer",
 ]
+
+# ============================================
+# CSRF (PAYME / CLICK / EXTERNAL SERVICES)
+# ============================================
 
 CSRF_TRUSTED_ORIGINS = [
     "https://xannaofficial.uz",
@@ -342,3 +348,16 @@ CSRF_TRUSTED_ORIGINS = [
     "https://paycom.uz",
     "https://test.paycom.uz",
 ]
+
+# ============================================
+# HTTPS + PROXY (NGINX + CERTBOT)
+# ENG MUHIM QISM – 303 SHU YERDA O‘LADI
+# ============================================
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
+USE_X_FORWARDED_PORT = True
+
+SECURE_SSL_REDIRECT = False
+APPEND_SLASH = False
+SECURE_REFERRER_POLICY = "same-origin"
