@@ -293,27 +293,51 @@ LOGGING = {
 }
 
 
-
-# CORS sozlamalari - OXIRIGA qo'shing
+bashnano /root/project/Xanna/xanna/settings.py
+CORS sozlamalarini quyidagiga o'zgartiring:
+python# ============================================
+# CORS SOZLAMALARI
+# ============================================
 CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
-CORS_ALLOW_METHODS = [
-    'DELETE',
-    'GET',
-    'OPTIONS',
-    'PATCH',
-    'POST',
-    'PUT',
-]
-CORS_ALLOW_HEADERS = [
-    'accept',
-    'accept-encoding',
-    'authorization',
-    'content-type',
-    'dnt',
-    'origin',
-    'user-agent',
-    'x-csrftoken',
-    'x-requested-with',
+
+CORS_ALLOWED_ORIGINS = [
+    "https://xannaofficial.uz",
+    "http://xannaofficial.uz",
+    "https://www.xannaofficial.uz",
+    "http://www.xannaofficial.uz",
+    "https://checkout.paycom.uz",
+    "https://paycom.uz",
+    "https://test.paycom.uz",
 ]
 
+CORS_ALLOW_METHODS = [
+    "DELETE",
+    "GET",
+    "OPTIONS",
+    "PATCH",
+    "POST",
+    "PUT",
+]
+
+CORS_ALLOW_HEADERS = [
+    "authorization",
+    "content-type",
+    "x-requested-with",
+    "upgrade-insecure-requests",
+    "accept",
+    "origin",
+    "user-agent",
+    "cache-control",
+    "x-csrftoken",
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    "https://xannaofficial.uz",
+    "http://xannaofficial.uz",
+    "https://www.xannaofficial.uz",
+    "http://www.xannaofficial.uz",
+    "https://checkout.paycom.uz",
+    "https://paycom.uz",
+    "https://test.paycom.uz",
+]
