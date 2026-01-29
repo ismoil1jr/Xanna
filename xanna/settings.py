@@ -69,7 +69,7 @@ INSTALLED_APPS = [
     "click_up",
 ]
 
-SITE_URL = "http://xannaofficial.uz"  # Productionda o'zgartiring
+SITE_URL = "https://xannaofficial.uz"  # Productionda o'zgartiring
 
 # GROQ API (BEPUL!)
 GROQ_API_KEY = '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'
@@ -252,7 +252,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 
 
-FRONTEND_URL = 'http://xannaofficial.uz/'  # yoki 'http://localhost:3000'
+FRONTEND_URL = 'https://xannaofficial.uz/'  # yoki 'http://localhost:3000'
 
 
 # ============================================

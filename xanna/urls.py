@@ -31,7 +31,6 @@ urlpatterns = [
     path("tariffs/", include("tariffs.router")),
     path('login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
-    # path("admin-api/", include("admin_panel.router")),
     path("api/ai/", include("ai.urls")),
 
 ]

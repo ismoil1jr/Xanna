@@ -15,3 +15,4 @@ urlpatterns = [
     # POST /api/payme/webhook/
     path('webhook/', PaymeWebhookAPIView.as_view(), name='webhook'),
 ]
+
