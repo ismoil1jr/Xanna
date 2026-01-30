@@ -360,9 +360,16 @@ class HomeAPIView(APIView):
     
     def get(self, request):
         # Tariflar
-        tariffs = list(Tariff.objects.filter(is_active=True).values(
-            'id', 'name', 'price', 'duration_days'
-        ))
+        tariffs_qs = Tariff.objects.filter(is_active=True)
+        tariffs = []
+        for t in tariffs_qs:
+            tariffs.append({
+                'id': t.id,
+                'name': t.name,
+                'price': t.price,
+                'duration_days': t.duration_days,
+                'purchase_url': f'/api/payme/pay/{t.id}/',
+            })
         
         # User login qilmaganmi
         if not request.user.is_authenticated:
