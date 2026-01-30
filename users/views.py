@@ -361,7 +361,7 @@ class HomeAPIView(APIView):
     def get(self, request):
         # Tariflar
         tariffs = list(Tariff.objects.filter(is_active=True).values(
-            'id', 'name', 'price', 'duration_days', 'description'
+            'id', 'name', 'price', 'duration_days'
         ))
         
         # User login qilmaganmi
@@ -436,4 +436,3 @@ class HomeAPIView(APIView):
         })
     
 
-    
