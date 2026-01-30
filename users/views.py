@@ -4,10 +4,12 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework_simplejwt.tokens import RefreshToken
-from tariffs.models import Tariff
+from django.utils import timezone
+from tariffs.models import Tariff, ClientTariff
+from ai.models import Category
 
 from .serializers import (
     RegisterSerializer, 
@@ -344,23 +346,94 @@ class AccountDeleteView(APIView):
             "deleted_user_id": user_id
         })
     
+
+
+
 class HomeAPIView(APIView):
     """
     HOME PAGE API
     
+    GET /
     GET /api/home/
     """
+    permission_classes = [AllowAny]
+    
     def get(self, request):
         # Tariflar
-        tariffs = Tariff.objects.filter(is_active=True).values(
-            'id', 'name', 'price', 'duration_days'
-        )
+        tariffs = list(Tariff.objects.filter(is_active=True).values(
+            'id', 'name', 'price', 'duration_days', 'description'
+        ))
+        
+        # User login qilmaganmi
+        if not request.user.is_authenticated:
+            return Response({
+                "success": True,
+                "is_authenticated": False,
+                "has_subscription": False,
+                "message": "Iltimos, ro'yxatdan o'ting yoki login qiling",
+                "tariffs": tariffs,
+            })
+        
+        # User login qilgan - obunani tekshirish
+        subscription = ClientTariff.objects.filter(
+            user=request.user,
+            status='active',
+            expires_at__gt=timezone.now()
+        ).select_related('tariff').first()
+        
+        # User ma'lumotlari
+        user_data = {
+            "id": request.user.id,
+            "name": request.user.get_full_name() or request.user.first_name,
+            "phone": request.user.phone_number,
+            "email": request.user.email,
+            "profile_image": request.build_absolute_uri(request.user.profile_image.url) if request.user.profile_image else None,
+        }
+        
+        if not subscription:
+            # Obuna yo'q - tarif sotib olish kerak
+            return Response({
+                "success": True,
+                "is_authenticated": True,
+                "has_subscription": False,
+                "message": "Davom etish uchun tarif tanlang",
+                "user": user_data,
+                "tariffs": tariffs,
+            })
+        
+        # Obuna bor - Home content
+        days_remaining = (subscription.expires_at - timezone.now()).days
+        
+        # AI Kategoriyalar (ai app dan)
+        categories = list(Category.objects.filter(is_active=True).values(
+            'id', 'name', 'name_uz', 'description', 'image', 'order'
+        ))
+        
+        # Kunlik tavsiyalar
+        daily_tips = [
+            {"icon": "❤️", "text": "Bugun sen juda nafis ko'rinyapsan."},
+            {"icon": "🎨", "text": "Ranglar senga yarashibdi, biroz ochroq kiyim seni yanada ishonchli ko'rsatadi."},
+            {"icon": "💊", "text": "Bugun D vitamini ichishni unutmang."},
+            {"icon": "🚶", "text": "Kechqurun 15 daqiqa sayr kayfiyatingni ko'taradi."},
+        ]
         
         return Response({
             "success": True,
-            "data": {
-                "tariffs": list(tariffs),
-                "app_name": "Xanna",
-                "version": "1.0.0",
-            }
+            "is_authenticated": True,
+            "has_subscription": True,
+            "user": user_data,
+            "subscription": {
+                "tariff_name": subscription.tariff.name,
+                "expires_at": subscription.expires_at,
+                "days_remaining": max(days_remaining, 0),
+            },
+            "daily_quote": {
+                "text": "Bugun o'zingni tanla. Chunki sen bunga loyiqsan.",
+                "author": "by XANNA"
+            },
+            "daily_tips": daily_tips,
+            "categories": categories,
         })
+    
+
+    
