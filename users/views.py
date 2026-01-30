@@ -7,6 +7,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework_simplejwt.tokens import RefreshToken
+from tariffs.models import Tariff
 
 from .serializers import (
     RegisterSerializer, 
@@ -341,4 +342,25 @@ class AccountDeleteView(APIView):
             "success": True,
             "message": "Akkaunt butunlay o'chirildi",
             "deleted_user_id": user_id
+        })
+    
+class HomeAPIView(APIView):
+    """
+    HOME PAGE API
+    
+    GET /api/home/
+    """
+    def get(self, request):
+        # Tariflar
+        tariffs = Tariff.objects.filter(is_active=True).values(
+            'id', 'name', 'price', 'duration_days'
+        )
+        
+        return Response({
+            "success": True,
+            "data": {
+                "tariffs": list(tariffs),
+                "app_name": "Xanna",
+                "version": "1.0.0",
+            }
         })

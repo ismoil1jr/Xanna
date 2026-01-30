@@ -11,6 +11,7 @@ from .views import (
     ChangePasswordView,
     AccountDeactivateView,
     AccountDeleteView,
+    HomeAPIView,
 )
 
 app_name = 'users'
@@ -22,6 +23,7 @@ urlpatterns = [
     
     # PROFILE
     path('me/', MeAPIView.as_view(), name='me'),
+    path('', HomeAPIView.as_view(), name='me'),
     
     # PROFILE IMAGE
     path('me/image/', ProfileImageUploadView.as_view(), name='image-upload'),
