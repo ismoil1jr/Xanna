@@ -37,6 +37,10 @@ class RegisterSerializer(serializers.ModelSerializer):
 
     def validate_phone_number(self, value):
         """Telefon raqam validatsiyasi"""
+        if not value:
+            raise serializers.ValidationError(
+                "Telefon raqam kiritilishi shart"
+            )
         # Bo'sh joy va tire olib tashlash
         value = value.replace(" ", "").replace("-", "")
         

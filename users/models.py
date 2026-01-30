@@ -26,15 +26,21 @@ class User(AbstractBaseUser, PermissionsMixin):
     # ==========================================
     # ASOSIY MAYDONLAR
     # ==========================================
+    # phone_number - blank=True, null=True, unique=True
+
     phone_number = models.CharField(
         max_length=20,
         unique=True,
+        blank=True,
+        null=True,
         verbose_name="Telefon raqam",
         help_text="Format: +998XXXXXXXXX"
     )
     
+    # email - unique=True qo'shing
     email = models.EmailField(
         max_length=255,
+        unique=True,
         blank=True,
         null=True,
         verbose_name="Email"
