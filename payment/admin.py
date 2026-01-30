@@ -1,413 +1,326 @@
-# payment/admin.py
+# ============================================
+# payment/admin.py - PROFESSIONAL ADMIN PANEL
+# ============================================
 from django.contrib import admin
 from django.utils.html import format_html
+from django.utils import timezone
+from django.db.models import Sum, Count
+from datetime import timedelta
 from .models import PaymentTransaction
 
 
 @admin.register(PaymentTransaction)
 class PaymentTransactionAdmin(admin.ModelAdmin):
+    """
+    💰 To'lovlar Admin Panel
+    
+    ✅ Professional ko'rinish
+    ✅ Statistika (bugungi, haftalik, oylik)
+    ✅ Status ranglar bilan
+    ✅ Provider bo'yicha filter
+    """
+    
+    # ==========================================
+    # LIST DISPLAY - Jadval ustunlari
+    # ==========================================
     list_display = (
         'id',
         'user_display',
         'tariff_display',
         'amount_display',
-        'provider',
+        'provider_display',
         'status_badge',
+        'invoice_display',
         'created_at_display',
     )
     
+    list_display_links = ('id',)
+    
+    # ==========================================
+    # LIST FILTER - Filtrlar
+    # ==========================================
     list_filter = (
         'status',
         'provider',
-        'created_at',
+        ('created_at', admin.DateFieldListFilter),
     )
     
+    # ==========================================
+    # SEARCH - Qidiruv
+    # ==========================================
     search_fields = (
+        'id',
         'user__phone_number',
         'user__first_name',
+        'user__last_name',
         'tariff__name',
         'provider_invoice_id',
     )
     
-    readonly_fields = ('created_at', 'updated_at')
+    # ==========================================
+    # ORDERING - Tartiblash
+    # ==========================================
     ordering = ('-created_at',)
     
+    # ==========================================
+    # READONLY FIELDS
+    # ==========================================
+    readonly_fields = (
+        'id',
+        'created_at',
+        'updated_at',
+        'provider_invoice_id',
+    )
+    
+    # ==========================================
+    # FIELDSETS - Tahrirlash sahifasi
+    # ==========================================
+    fieldsets = (
+        ('👤 Foydalanuvchi', {
+            'fields': ('user', 'tariff'),
+        }),
+        ('💰 To\'lov ma\'lumotlari', {
+            'fields': ('amount', 'provider', 'status'),
+        }),
+        ('🔗 Tranzaksiya', {
+            'fields': ('provider_invoice_id',),
+            'classes': ('collapse',),
+        }),
+        ('📅 Vaqt', {
+            'fields': ('created_at', 'updated_at'),
+            'classes': ('collapse',),
+        }),
+    )
+    
+    # ==========================================
+    # PAGINATION
+    # ==========================================
+    list_per_page = 30
+    
+    # ==========================================
+    # DISPLAY METHODS
+    # ==========================================
+    
     def user_display(self, obj):
-        full_name = obj.user.get_full_name() if hasattr(obj.user, 'get_full_name') else obj.user.phone_number
-        return f"{full_name} ({obj.user.phone_number})"
-    user_display.short_description = 'User'
+        """👤 Foydalanuvchi"""
+        if obj.user:
+            full_name = obj.user.get_full_name() if hasattr(obj.user, 'get_full_name') else ''
+            phone = obj.user.phone_number
+            if full_name:
+                return format_html(
+                    '<strong>{}</strong><br>'
+                    '<small style="color: #666;">{}</small>',
+                    full_name, phone
+                )
+            return phone
+        return '—'
+    user_display.short_description = '👤 Foydalanuvchi'
     
     def tariff_display(self, obj):
-        return f"{obj.tariff.name} ({obj.tariff.duration_days} kun)"
-    tariff_display.short_description = 'Tariff'
+        """📦 Tarif"""
+        if obj.tariff:
+            return format_html(
+                '<span style="color: #007bff; font-weight: bold;">{}</span><br>'
+                '<small style="color: #666;">{} kun</small>',
+                obj.tariff.name,
+                obj.tariff.duration_days
+            )
+        return '—'
+    tariff_display.short_description = '📦 Tarif'
     
     def amount_display(self, obj):
-        formatted = f'{obj.amount:,.0f} so\'m'
-        return format_html('<strong>{}</strong>', formatted)
-    amount_display.short_description = 'Summa'
+        """💰 Summa"""
+        return format_html(
+            '<span style="color: #28a745; font-weight: bold; font-size: 14px;">'
+            '{:,.0f} so\'m</span>',
+            obj.amount
+        )
+    amount_display.short_description = '💰 Summa'
+    amount_display.admin_order_field = 'amount'
     
-    def status_badge(self, obj):
+    def provider_display(self, obj):
+        """🏦 To'lov tizimi"""
         colors = {
-            'created': 'blue',
-            'pending': 'orange',
-            'paid': 'green',
-            'failed': 'red',
-            'cancelled': 'red'
+            'payme': '#00CDCD',
+            'click': '#00A1E4',
         }
-        
         icons = {
-            'created': '🆕',
-            'pending': '⏳',
-            'paid': '✅',
-            'failed': '❌',
-            'cancelled': '❌'
+            'payme': '💳',
+            'click': '📱',
         }
-        
-        color = colors.get(obj.status, 'gray')
-        icon = icons.get(obj.status, '❓')
-        status_text = obj.status.upper()
+        color = colors.get(obj.provider, '#666')
+        icon = icons.get(obj.provider, '💰')
         
         return format_html(
-            '<span style="color: {}; font-weight: bold;">{} {}</span>',
-            color, icon, status_text
+            '<span style="background: {}; color: white; padding: 4px 12px; '
+            'border-radius: 15px; font-weight: bold; font-size: 11px;">'
+            '{} {}</span>',
+            color, icon, obj.provider.upper()
         )
-    status_badge.short_description = 'Status'
+    provider_display.short_description = '🏦 Tizim'
+    
+    def status_badge(self, obj):
+        """📊 Status"""
+        status_config = {
+            'created': ('🆕 Yaratildi', '#17a2b8', '#fff'),
+            'pending': ('⏳ Kutilmoqda', '#ffc107', '#000'),
+            'paid': ('✅ To\'langan', '#28a745', '#fff'),
+            'failed': ('❌ Muvaffaqiyatsiz', '#dc3545', '#fff'),
+            'cancelled': ('🚫 Bekor qilindi', '#6c757d', '#fff'),
+        }
+        
+        config = status_config.get(obj.status, ('❓ Noma\'lum', '#999', '#fff'))
+        text, bg_color, text_color = config
+        
+        return format_html(
+            '<span style="background: {}; color: {}; padding: 4px 12px; '
+            'border-radius: 15px; font-weight: bold; font-size: 11px; '
+            'white-space: nowrap;">{}</span>',
+            bg_color, text_color, text
+        )
+    status_badge.short_description = '📊 Status'
+    status_badge.admin_order_field = 'status'
+    
+    def invoice_display(self, obj):
+        """🔗 Invoice ID"""
+        if obj.provider_invoice_id:
+            short_id = obj.provider_invoice_id[:12] + '...' if len(obj.provider_invoice_id) > 12 else obj.provider_invoice_id
+            return format_html(
+                '<code style="background: #f8f9fa; padding: 2px 6px; '
+                'border-radius: 4px; font-size: 11px;">{}</code>',
+                short_id
+            )
+        return format_html('<span style="color: #999;">—</span>')
+    invoice_display.short_description = '🔗 Invoice'
     
     def created_at_display(self, obj):
-        return obj.created_at.strftime('%d.%m.%Y %H:%M')
-    created_at_display.short_description = 'Yaratilgan'
-
-
-# # ============================================
-# # payments/admin.py - PROFESSIONAL ADMIN PANEL
-# # ============================================
-# from django.contrib import admin
-# from django.utils.html import format_html
-# from django.utils import timezone
-# from django.db.models import Sum, Count, Q
-# from datetime import timedelta
-# from .models import PaymentTransaction
-
-# @admin.register(PaymentTransaction)
-# class PaymentAdmin(admin.ModelAdmin):
-#     """
-#     To'lovlar Admin Panel
+        """📅 Sana"""
+        return format_html(
+            '<span style="white-space: nowrap;">{}</span><br>'
+            '<small style="color: #666;">{}</small>',
+            obj.created_at.strftime('%d.%m.%Y'),
+            obj.created_at.strftime('%H:%M')
+        )
+    created_at_display.short_description = '📅 Sana'
+    created_at_display.admin_order_field = 'created_at'
     
-#     ✅ To'langan summa hisobi (haftalik, oylik)
-#     ✅ Status ranglar bilan
-#     ✅ Provider bo'yicha filter
-#     ✅ Professional ko'rinish
-#     """
+    # ==========================================
+    # CHANGELIST VIEW - STATISTIKA
+    # ==========================================
     
-#     # ==========================================
-#     # LIST DISPLAY - Jadval ustunlari
-#     # ==========================================
-#     list_display = (
-#         'order_id',
-#         'user_display',
-#         'tariff_display',
-#         'amount_display',
-#         'provider_display',
-#         'status_display',
-#         'created_at_display',
-#     )
-    
-#     list_display_links = ('order_id',)
-    
-#     # ==========================================
-#     # LIST FILTER - Filtrlar
-#     # ==========================================
-#     list_filter = (
-#         'status',
-#         'provider',
-#         ('created_at', admin.DateFieldListFilter),
-#     )
-    
-#     # ==========================================
-#     # SEARCH - Qidiruv
-#     # ==========================================
-#     search_fields = (
-#         'order_id',
-#         'user__phone_number',
-#         'user__first_name',
-#         'user__last_name',
-#     )
-    
-#     # ==========================================
-#     # ORDERING - Tartiblash
-#     # ==========================================
-#     ordering = ('-created_at',)
-    
-#     # ==========================================
-#     # READONLY FIELDS
-#     # ==========================================
-#     readonly_fields = (
-#         'order_id',
-#         'created_at',
-#         'completed_at',
-#     )
-    
-#     # ==========================================
-#     # FIELDSETS
-#     # ==========================================
-#     fieldsets = (
-#         ('📋 Asosiy ma\'lumotlar', {
-#             'fields': (
-#                 'order_id',
-#                 'user',
-#                 'tariff',
-#             ),
-#         }),
-#         ('💰 To\'lov', {
-#             'fields': (
-#                 'amount',
-#                 'provider',
-#                 'status',
-#             ),
-#         }),
-#         ('📅 Vaqt', {
-#             'fields': (
-#                 'created_at',
-#                 'completed_at',
-#             ),
-#         }),
-#         ('🔧 Qo\'shimcha', {
-#             'fields': (
-#                 'transaction_id',
-#             ),
-#             'classes': ('collapse',),
-#         }),
-#     )
-    
-#     # ==========================================
-#     # PAGINATION
-#     # ==========================================
-#     list_per_page = 25
-    
-#     # ==========================================
-#     # DISPLAY METHODS
-#     # ==========================================
-    
-#     def user_display(self, obj):
-#         """User ma'lumotlari"""
-#         return format_html(
-#             '<strong>{}</strong><br>'
-#             '<small style="color: #666;">{}</small>',
-#             obj.user.get_full_name(),
-#             obj.user.phone_number
-#         )
-#     user_display.short_description = '👤 Foydalanuvchi'
-    
-#     def tariff_display(self, obj):
-#         """Tarif nomi"""
-#         if obj.tariff:
-#             return format_html(
-#                 '<span style="color: #007bff; font-weight: bold;">{}</span>',
-#                 obj.tariff.name
-#             )
-#         return '—'
-#     tariff_display.short_description = '📦 Tarif'
-    
-#     def amount_display(self, obj):
-#         """Summa (chiroyli)"""
-#         return format_html(
-#             '<span style="color: #28a745; font-weight: bold;">{:,.0f} so\'m</span>',
-#             obj.amount
-#         )
-#     amount_display.short_description = '💰 Summa'
-#     amount_display.admin_order_field = 'amount'
-    
-#     def provider_display(self, obj):
-#         """To'lov tizimi"""
-#         colors = {
-#             'payme': '#00CDCD',
-#             'click': '#00A1E4',
-#         }
-#         color = colors.get(obj.provider, '#666')
+    def changelist_view(self, request, extra_context=None):
+        """Statistika bilan ro'yxat"""
         
-#         return format_html(
-#             '<span style="background: {}; color: white; padding: 3px 10px; '
-#             'border-radius: 12px; font-weight: bold; font-size: 11px;">{}</span>',
-#             color,
-#             obj.provider.upper()
-#         )
-#     provider_display.short_description = '🏦 Tizim'
+        # Vaqt oralig'lari
+        now = timezone.now()
+        today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        week_start = today_start - timedelta(days=now.weekday())
+        month_start = today_start.replace(day=1)
+        
+        # Faqat PAID to'lovlar
+        paid_payments = PaymentTransaction.objects.filter(status='paid')
+        
+        # Bugungi
+        today_stats = paid_payments.filter(
+            updated_at__gte=today_start
+        ).aggregate(total=Sum('amount'), count=Count('id'))
+        
+        # Haftalik
+        week_stats = paid_payments.filter(
+            updated_at__gte=week_start
+        ).aggregate(total=Sum('amount'), count=Count('id'))
+        
+        # Oylik
+        month_stats = paid_payments.filter(
+            updated_at__gte=month_start
+        ).aggregate(total=Sum('amount'), count=Count('id'))
+        
+        # Jami
+        all_stats = paid_payments.aggregate(total=Sum('amount'), count=Count('id'))
+        
+        # Pending
+        pending_stats = PaymentTransaction.objects.filter(
+            status='pending'
+        ).aggregate(total=Sum('amount'), count=Count('id'))
+        
+        # Provider bo'yicha (oylik)
+        payme_stats = paid_payments.filter(
+            provider='payme', updated_at__gte=month_start
+        ).aggregate(total=Sum('amount'), count=Count('id'))
+        
+        click_stats = paid_payments.filter(
+            provider='click', updated_at__gte=month_start
+        ).aggregate(total=Sum('amount'), count=Count('id'))
+        
+        extra_context = extra_context or {}
+        extra_context['payment_stats'] = {
+            'today': {
+                'total': today_stats['total'] or 0,
+                'count': today_stats['count'] or 0,
+            },
+            'week': {
+                'total': week_stats['total'] or 0,
+                'count': week_stats['count'] or 0,
+            },
+            'month': {
+                'total': month_stats['total'] or 0,
+                'count': month_stats['count'] or 0,
+            },
+            'all': {
+                'total': all_stats['total'] or 0,
+                'count': all_stats['count'] or 0,
+            },
+            'pending': {
+                'total': pending_stats['total'] or 0,
+                'count': pending_stats['count'] or 0,
+            },
+            'payme': {
+                'total': payme_stats['total'] or 0,
+                'count': payme_stats['count'] or 0,
+            },
+            'click': {
+                'total': click_stats['total'] or 0,
+                'count': click_stats['count'] or 0,
+            },
+        }
+        
+        return super().changelist_view(request, extra_context)
     
-#     def status_display(self, obj):
-#         """Status (ranglar bilan)"""
-#         status_config = {
-#             'pending': ('⏳ Kutilmoqda', '#ffc107', '#000'),
-#             'completed': ('✅ To\'langan', '#28a745', '#fff'),
-#             'failed': ('❌ Muvaffaqiyatsiz', '#dc3545', '#fff'),
-#             'cancelled': ('🚫 Bekor qilingan', '#6c757d', '#fff'),
-#         }
-        
-#         config = status_config.get(obj.status, ('❓', '#999', '#fff'))
-#         text, bg_color, text_color = config
-        
-#         return format_html(
-#             '<span style="background: {}; color: {}; padding: 4px 12px; '
-#             'border-radius: 12px; font-weight: bold; font-size: 11px;">{}</span>',
-#             bg_color, text_color, text
-#         )
-#     status_display.short_description = '📊 Status'
-#     status_display.admin_order_field = 'status'
+    # ==========================================
+    # ACTIONS - Tezkor amallar
+    # ==========================================
+    actions = ['mark_as_paid', 'mark_as_cancelled']
     
-#     def created_at_display(self, obj):
-#         """Yaratilgan sana"""
-#         return format_html(
-#             '{}<br><small style="color: #666;">{}</small>',
-#             obj.created_at.strftime('%d.%m.%Y'),
-#             obj.created_at.strftime('%H:%M')
-#         )
-#     created_at_display.short_description = '📅 Sana'
-#     created_at_display.admin_order_field = 'created_at'
+    @admin.action(description='✅ Tanlangan to\'lovlarni TO\'LANGAN deb belgilash')
+    def mark_as_paid(self, request, queryset):
+        """Pending to'lovlarni paid qilish"""
+        count = queryset.filter(status='pending').update(
+            status='paid',
+            updated_at=timezone.now()
+        )
+        self.message_user(
+            request, 
+            f'✅ {count} ta to\'lov muvaffaqiyatli to\'langan deb belgilandi.'
+        )
     
-#     # ==========================================
-#     # CHANGELIST VIEW - STATISTIKA
-#     # ==========================================
+    @admin.action(description='🚫 Tanlangan to\'lovlarni BEKOR QILISH')
+    def mark_as_cancelled(self, request, queryset):
+        """To'lovlarni bekor qilish"""
+        count = queryset.exclude(status='paid').update(
+            status='cancelled',
+            updated_at=timezone.now()
+        )
+        self.message_user(
+            request, 
+            f'🚫 {count} ta to\'lov bekor qilindi.'
+        )
     
-#     def changelist_view(self, request, extra_context=None):
-#         """
-#         Ro'yxat sahifasida statistika ko'rsatish
-        
-#         - Bugungi to'lovlar
-#         - Haftalik to'lovlar
-#         - Oylik to'lovlar
-#         - Jami to'lovlar
-#         """
-#         # Vaqt oralig'lari
-#         now = timezone.now()
-#         today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-#         week_start = today_start - timedelta(days=now.weekday())
-#         month_start = today_start.replace(day=1)
-        
-#         # Faqat COMPLETED to'lovlar
-#         completed_payments = PaymentTransaction.objects.filter(status='completed')
-        
-#         # ==========================================
-#         # BUGUNGI STATISTIKA
-#         # ==========================================
-#         today_stats = completed_payments.filter(
-#             completed_at__gte=today_start
-#         ).aggregate(
-#             total=Sum('amount'),
-#             count=Count('id')
-#         )
-        
-#         # ==========================================
-#         # HAFTALIK STATISTIKA
-#         # ==========================================
-#         week_stats = completed_payments.filter(
-#             completed_at__gte=week_start
-#         ).aggregate(
-#             total=Sum('amount'),
-#             count=Count('id')
-#         )
-        
-#         # ==========================================
-#         # OYLIK STATISTIKA
-#         # ==========================================
-#         month_stats = completed_payments.filter(
-#             completed_at__gte=month_start
-#         ).aggregate(
-#             total=Sum('amount'),
-#             count=Count('id')
-#         )
-        
-#         # ==========================================
-#         # JAMI STATISTIKA
-#         # ==========================================
-#         all_stats = completed_payments.aggregate(
-#             total=Sum('amount'),
-#             count=Count('id')
-#         )
-        
-#         # ==========================================
-#         # PROVIDER BO'YICHA
-#         # ==========================================
-#         payme_stats = completed_payments.filter(
-#             provider='payme',
-#             completed_at__gte=month_start
-#         ).aggregate(
-#             total=Sum('amount'),
-#             count=Count('id')
-#         )
-        
-#         click_stats = completed_payments.filter(
-#             provider='click',
-#             completed_at__gte=month_start
-#         ).aggregate(
-#             total=Sum('amount'),
-#             count=Count('id')
-#         )
-        
-#         # ==========================================
-#         # PENDING TO'LOVLAR
-#         # ==========================================
-#         pending_stats = PaymentTransaction.objects.filter(
-#             status='pending'
-#         ).aggregate(
-#             total=Sum('amount'),
-#             count=Count('id')
-#         )
-        
-#         # Context ga qo'shish
-#         extra_context = extra_context or {}
-#         extra_context['payment_stats'] = {
-#             'today': {
-#                 'total': today_stats['total'] or 0,
-#                 'count': today_stats['count'] or 0,
-#             },
-#             'week': {
-#                 'total': week_stats['total'] or 0,
-#                 'count': week_stats['count'] or 0,
-#             },
-#             'month': {
-#                 'total': month_stats['total'] or 0,
-#                 'count': month_stats['count'] or 0,
-#             },
-#             'all': {
-#                 'total': all_stats['total'] or 0,
-#                 'count': all_stats['count'] or 0,
-#             },
-#             'payme': {
-#                 'total': payme_stats['total'] or 0,
-#                 'count': payme_stats['count'] or 0,
-#             },
-#             'click': {
-#                 'total': click_stats['total'] or 0,
-#                 'count': click_stats['count'] or 0,
-#             },
-#             'pending': {
-#                 'total': pending_stats['total'] or 0,
-#                 'count': pending_stats['count'] or 0,
-#             },
-#         }
-        
-#         return super().changelist_view(request, extra_context)
+    # ==========================================
+    # PERMISSIONS
+    # ==========================================
     
-#     # ==========================================
-#     # CUSTOM ADMIN TEMPLATE
-#     # ==========================================
-#     change_list_template = 'admin/payments/payment/change_list.html'
-    
-#     # ==========================================
-#     # ACTIONS
-#     # ==========================================
-#     actions = ['mark_as_completed', 'mark_as_failed']
-    
-#     @admin.action(description='✅ Tanlangan to\'lovlarni TO\'LANGAN deb belgilash')
-#     def mark_as_completed(self, request, queryset):
-#         """To'lovlarni completed qilish"""
-#         count = queryset.filter(status='pending').update(
-#             status='completed',
-#             completed_at=timezone.now()
-#         )
-#         self.message_user(request, f'✅ {count} ta to\'lov to\'langan deb belgilandi.')
-    
-#     @admin.action(description='❌ Tanlangan to\'lovlarni MUVAFFAQIYATSIZ deb belgilash')
-#     def mark_as_failed(self, request, queryset):
-#         """To'lovlarni failed qilish"""
-#         count = queryset.filter(status='pending').update(status='failed')
-#         self.message_user(request, f'❌ {count} ta to\'lov muvaffaqiyatsiz deb belgilandi.')         
+    def has_delete_permission(self, request, obj=None):
+        """Paid to'lovlarni o'chirishga ruxsat yo'q"""
+        if obj and obj.status == 'paid':
+            return False
+        return super().has_delete_permission(request, obj)
