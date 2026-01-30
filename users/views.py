@@ -368,7 +368,7 @@ class HomeAPIView(APIView):
                 'name': t.name,
                 'price': t.price,
                 'duration_days': t.duration_days,
-                'purchase_url': f'/api/payme/pay/{t.id}/',
+                'purchase_url': f'/tariffs/{t.id}/purchase/',
             })
         
         # User login qilmaganmi

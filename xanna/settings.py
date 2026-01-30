@@ -352,6 +352,8 @@ CORS_ALLOWED_ORIGINS = [
     "https://checkout.paycom.uz",
     "https://paycom.uz",
     "https://test.paycom.uz",
+    "http://localhost:3000",  # ← QO'SHING
+    "http://127.0.0.1:3000",  # ← QO'SHING
 ]
 
 CORS_ALLOW_METHODS = [
