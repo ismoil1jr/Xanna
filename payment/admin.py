@@ -42,10 +42,7 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     tariff_display.short_description = 'Tariff'
     
     def amount_display(self, obj):
-        # Tiyin -> So'm
-        amount_sum = obj.amount / 100
-        # Avval format qilish, keyin format_html
-        formatted = f'{amount_sum:,.0f} so\'m'
+        formatted = f'{obj.amount:,.0f} so\'m'
         return format_html('<strong>{}</strong>', formatted)
     amount_display.short_description = 'Summa'
     
