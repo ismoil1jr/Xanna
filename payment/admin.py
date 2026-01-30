@@ -130,12 +130,11 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     
     def amount_display(self, obj):
         """💰 Summa"""
-        # obj.amount ni to'g'ridan-to'g'ri float ga o'tkazish
-        amount = float(obj.amount)
+        formatted = f'{obj.amount:,.0f}'
         return format_html(
             '<span style="color: #28a745; font-weight: bold; font-size: 14px;">'
-            '{:,.0f} so\'m</span>',
-            amount  # Bu yerda float yoki Decimal ishlatamiz
+            '{} so\'m</span>',
+            formatted
         )
     amount_display.short_description = '💰 Summa'
     amount_display.admin_order_field = 'amount'
