@@ -8,32 +8,45 @@ from tariffs.utils import get_active_subscription
 import re
 
 
-class RegisterSerializer(serializers.ModelSerializer):
+class RegisterSerializer(serializers.Serializer):
     """
     Ro'yxatdan o'tish
     
-    POST /api/register/
+    POST /register/
     """
+    first_name = serializers.CharField(
+        max_length=100,
+        required=True,
+        label="Ism"
+    )
+    last_name = serializers.CharField(
+        max_length=100,
+        required=True,
+        label="Familiya"
+    )
+    phone_number = serializers.CharField(
+        max_length=20,
+        required=True,  # MAJBURIY!
+        label="Telefon raqam",
+        help_text="Format: +998XXXXXXXXX"
+    )
+    email = serializers.EmailField(
+        max_length=255,
+        required=False,  # Ixtiyoriy
+        allow_blank=True,
+        allow_null=True
+    )
     password1 = serializers.CharField(
         write_only=True, 
         min_length=6,
+        required=True,
         help_text="Kamida 6 ta belgi"
     )
     password2 = serializers.CharField(
         write_only=True, 
-        min_length=6
+        min_length=6,
+        required=True
     )
-
-    class Meta:
-        model = User
-        fields = (
-            "first_name", 
-            "last_name", 
-            "phone_number", 
-            "email", 
-            "password1", 
-            "password2"
-        )
 
     def validate_phone_number(self, value):
         """Telefon raqam validatsiyasi"""
@@ -41,6 +54,7 @@ class RegisterSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 "Telefon raqam kiritilishi shart"
             )
+        
         # Bo'sh joy va tire olib tashlash
         value = value.replace(" ", "").replace("-", "")
         
@@ -58,15 +72,20 @@ class RegisterSerializer(serializers.ModelSerializer):
         
         return value
     
+    def validate_email(self, value):
+        """Email validatsiyasi (ixtiyoriy)"""
+        if value:
+            if User.objects.filter(email=value).exists():
+                raise serializers.ValidationError(
+                    "Bu email allaqachon ro'yxatdan o'tgan"
+                )
+        return value
+    
     def validate_password1(self, value):
         """Parol validatsiyasi"""
         if len(value) < 6:
             raise serializers.ValidationError(
                 "Parol kamida 6 ta belgidan iborat bo'lishi kerak"
-            )
-        if value.isdigit():
-            raise serializers.ValidationError(
-                "Parol faqat raqamlardan iborat bo'lmasligi kerak"
             )
         return value
 
@@ -74,7 +93,7 @@ class RegisterSerializer(serializers.ModelSerializer):
         """Parollar mosligini tekshirish"""
         if attrs["password1"] != attrs["password2"]:
             raise serializers.ValidationError({
-                "password": "Parollar mos kelmadi"
+                "password2": "Parollar mos kelmadi"
             })
         return attrs
 
@@ -87,12 +106,11 @@ class RegisterSerializer(serializers.ModelSerializer):
             first_name=validated_data["first_name"],
             last_name=validated_data["last_name"],
             phone_number=validated_data["phone_number"],
-            email=validated_data.get("email"),
+            email=validated_data.get("email") or None,
         )
         user.set_password(password)
         user.save()
         return user
-
 
 class ProfileUpdateSerializer(serializers.ModelSerializer):
     """
