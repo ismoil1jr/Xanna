@@ -207,34 +207,40 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
             provider='click', updated_at__gte=month_start
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
+        # Tiyin -> So'm (/ 100)
+        def to_som(tiyin):
+            if tiyin:
+                return int(tiyin / 100)
+            return 0
+        
         extra_context = extra_context or {}
         extra_context['payment_stats'] = {
             'today': {
-                'total': today_stats['total'] or 0,
+                'total': to_som(today_stats['total']),
                 'count': today_stats['count'] or 0,
             },
             'week': {
-                'total': week_stats['total'] or 0,
+                'total': to_som(week_stats['total']),
                 'count': week_stats['count'] or 0,
             },
             'month': {
-                'total': month_stats['total'] or 0,
+                'total': to_som(month_stats['total']),
                 'count': month_stats['count'] or 0,
             },
             'all': {
-                'total': all_stats['total'] or 0,
+                'total': to_som(all_stats['total']),
                 'count': all_stats['count'] or 0,
             },
             'pending': {
-                'total': pending_stats['total'] or 0,
+                'total': to_som(pending_stats['total']),
                 'count': pending_stats['count'] or 0,
             },
             'payme': {
-                'total': payme_stats['total'] or 0,
+                'total': to_som(payme_stats['total']),
                 'count': payme_stats['count'] or 0,
             },
             'click': {
-                'total': click_stats['total'] or 0,
+                'total': to_som(click_stats['total']),
                 'count': click_stats['count'] or 0,
             },
         }
