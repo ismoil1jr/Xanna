@@ -35,6 +35,11 @@ class PaymentTransaction(TimeStampedModel):
         ("failed", _("Failed")),
         ("cancelled", _("Cancelled"))
     ]
+    # ORDER ID - Payme uchun
+    order_id = models.BigAutoField(
+        primary_key=True,
+        verbose_name=_("Order ID"),
+    )
     
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
