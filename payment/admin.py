@@ -24,7 +24,7 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     # LIST DISPLAY - Jadval ustunlari
     # ==========================================
     list_display = (
-        'id',
+        'order_id',
         'user_display',
         'tariff_display',
         'amount_display',
@@ -34,7 +34,7 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         'created_at_display',
     )
     
-    list_display_links = ('id',)
+    list_display_links = ('order_id',)
     
     # ==========================================
     # LIST FILTER - Filtrlar
@@ -49,7 +49,7 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     # SEARCH - Qidiruv
     # ==========================================
     search_fields = (
-        'id',
+        'order_id',
         'user__phone_number',
         'user__first_name',
         'user__last_name',
@@ -66,7 +66,7 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     # READONLY FIELDS
     # ==========================================
     readonly_fields = (
-        'id',
+        'order_id',
         'created_at',
         'updated_at',
         'provider_invoice_id',
@@ -224,34 +224,34 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         # Bugungi
         today_stats = paid_payments.filter(
             updated_at__gte=today_start
-        ).aggregate(total=Sum('amount'), count=Count('id'))
+        ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
         # Haftalik
         week_stats = paid_payments.filter(
             updated_at__gte=week_start
-        ).aggregate(total=Sum('amount'), count=Count('id'))
+        ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
         # Oylik
         month_stats = paid_payments.filter(
             updated_at__gte=month_start
-        ).aggregate(total=Sum('amount'), count=Count('id'))
+        ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
         # Jami
-        all_stats = paid_payments.aggregate(total=Sum('amount'), count=Count('id'))
+        all_stats = paid_payments.aggregate(total=Sum('amount'), count=Count('order_id'))
         
         # Pending
         pending_stats = PaymentTransaction.objects.filter(
             status='pending'
-        ).aggregate(total=Sum('amount'), count=Count('id'))
+        ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
         # Provider bo'yicha (oylik)
         payme_stats = paid_payments.filter(
             provider='payme', updated_at__gte=month_start
-        ).aggregate(total=Sum('amount'), count=Count('id'))
+        ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
         click_stats = paid_payments.filter(
             provider='click', updated_at__gte=month_start
-        ).aggregate(total=Sum('amount'), count=Count('id'))
+        ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
         extra_context = extra_context or {}
         extra_context['payment_stats'] = {
