@@ -12,12 +12,6 @@ from .models import Category, Conversation, Message, MessageImage
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    """
-    Kategoriya admin
-    
-    Bu yerda AI ga buyruq beriladi!
-    system_prompt 1000% ishlaydi!
-    """
     list_display = (
         'image_preview',
         'name_uz',
@@ -36,100 +30,75 @@ class CategoryAdmin(admin.ModelAdmin):
     readonly_fields = ('image_preview_large', 'created_at', 'updated_at')
     
     fieldsets = (
-        ('📝 Asosiy ma\'lumotlar', {
-            'fields': (
-                'name',
-                'name_uz',
-                'description',
-            ),
+        ('📝 Asosiy', {
+            'fields': ('name', 'name_uz', 'description'),
         }),
         ('🖼️ Rasm', {
-            'fields': (
-                'image',
-                'image_preview_large',
-            ),
+            'fields': ('image', 'image_preview_large'),
         }),
         ('🤖 AI BUYRUG\'I', {
-            'fields': (
-                'system_prompt',
-            ),
-            'description': '''
-                ⚠️ MUHIM: Bu buyruqqa AI 1000%% amal qiladi!
-                
-                Yaxshi buyruq yozish qoidalari:
-                1. Aniq va batafsil yozing
-                2. AI kim ekanini ayting (Masalan: "Siz professional psixologsiz")
-                3. Qanday javob berishi kerakligini yozing
-                4. Nimalar qilmasligi kerakligini yozing
-                5. Til va uslubni belgilang
-            ''',
+            'fields': ('system_prompt',),
         }),
         ('⚙️ Sozlamalar', {
-            'fields': (
-                'is_active',
-                'order',
-            ),
+            'fields': ('is_active', 'order'),
         }),
         ('📅 Vaqt', {
-            'fields': (
-                'created_at',
-                'updated_at',
-            ),
+            'fields': ('created_at', 'updated_at'),
             'classes': ('collapse',),
         }),
     )
     
     def image_preview(self, obj):
-        """Kichik rasm (jadvalda)"""
         if obj.image:
             return format_html(
-                '<img src="{}" width="50" height="50" '
+                '<img src="{url}" width="50" height="50" '
                 'style="border-radius: 8px; object-fit: cover;" />',
-                obj.image.url
+                url=obj.image.url
             )
         return format_html(
             '<div style="width: 50px; height: 50px; '
             'background: #f0f0f0; border-radius: 8px; '
             'display: flex; align-items: center; justify-content: center; '
-            'color: #999; font-size: 20px;">📁</div>'
+            'color: #999; font-size: 20px;">{icon}</div>',
+            icon='📁'
         )
     image_preview.short_description = '📷'
     
     def image_preview_large(self, obj):
-        """Katta rasm (tahrirlashda)"""
         if obj.image:
             return format_html(
-                '<img src="{}" width="200" height="200" '
+                '<img src="{url}" width="200" height="200" '
                 'style="border-radius: 12px; object-fit: cover; '
                 'box-shadow: 0 4px 12px rgba(0,0,0,0.1);" />',
-                obj.image.url
+                url=obj.image.url
             )
         return format_html(
             '<div style="width: 200px; height: 200px; '
             'background: #f0f0f0; border-radius: 12px; '
             'display: flex; align-items: center; justify-content: center; '
-            'color: #999; font-size: 48px;">📁</div>'
+            'color: #999; font-size: 48px;">{icon}</div>',
+            icon='📁'
         )
     image_preview_large.short_description = 'Rasm'
     
     def is_active_display(self, obj):
-        """Faol status"""
         if obj.is_active:
             return format_html(
-                '<span style="color: #28a745; font-weight: bold;">✅ Faol</span>'
+                '<span style="color: #28a745; font-weight: bold;">{text}</span>',
+                text='✅ Faol'
             )
         return format_html(
-            '<span style="color: #dc3545;">❌ Nofaol</span>'
+            '<span style="color: #dc3545;">{text}</span>',
+            text='❌ Nofaol'
         )
     is_active_display.short_description = 'Status'
     is_active_display.admin_order_field = 'is_active'
     
     def conversation_count(self, obj):
-        """Suhbatlar soni"""
         count = obj.conversations.count()
         return format_html(
-            '<span style="color: #007bff; font-weight: bold;">{}</span>',
-            count
+            '<span style="color: #007bff; font-weight: bold;">{count}</span>',
+            count=count
         )
     conversation_count.short_description = '💬 Suhbatlar'
 
@@ -139,7 +108,6 @@ class CategoryAdmin(admin.ModelAdmin):
 # ============================================
 
 class MessageImageInline(admin.TabularInline):
-    """Xabar rasmlari (inline)"""
     model = MessageImage
     extra = 0
     readonly_fields = ('image_preview', 'uploaded_at')
@@ -148,9 +116,9 @@ class MessageImageInline(admin.TabularInline):
     def image_preview(self, obj):
         if obj.image:
             return format_html(
-                '<img src="{}" width="100" height="100" '
+                '<img src="{url}" width="100" height="100" '
                 'style="border-radius: 8px; object-fit: cover;" />',
-                obj.image.url
+                url=obj.image.url
             )
         return "—"
     image_preview.short_description = 'Preview'
@@ -161,7 +129,6 @@ class MessageImageInline(admin.TabularInline):
 # ============================================
 
 class MessageInline(admin.TabularInline):
-    """Xabarlar (inline)"""
     model = Message
     extra = 0
     readonly_fields = ('role_display', 'content_short', 'created_at')
@@ -172,10 +139,12 @@ class MessageInline(admin.TabularInline):
     def role_display(self, obj):
         if obj.role == 'user':
             return format_html(
-                '<span style="color: #007bff; font-weight: bold;">👤 User</span>'
+                '<span style="color: #007bff; font-weight: bold;">{text}</span>',
+                text='👤 User'
             )
         return format_html(
-            '<span style="color: #28a745; font-weight: bold;">🤖 AI</span>'
+            '<span style="color: #28a745; font-weight: bold;">{text}</span>',
+            text='🤖 AI'
         )
     role_display.short_description = 'Kim'
     
@@ -193,7 +162,6 @@ class MessageInline(admin.TabularInline):
 
 @admin.register(Conversation)
 class ConversationAdmin(admin.ModelAdmin):
-    """Suhbatlar admin"""
     list_display = (
         'id',
         'user_display',
@@ -213,37 +181,29 @@ class ConversationAdmin(admin.ModelAdmin):
     
     fieldsets = (
         ('📋 Ma\'lumotlar', {
-            'fields': (
-                'user',
-                'category',
-                'title',
-                'is_active',
-            ),
+            'fields': ('user', 'category', 'title', 'is_active'),
         }),
         ('📅 Vaqt', {
-            'fields': (
-                'created_at',
-                'updated_at',
-            ),
+            'fields': ('created_at', 'updated_at'),
         }),
     )
     
     def user_display(self, obj):
         return format_html(
-            '<strong>{}</strong><br><small style="color: #666;">{}</small>',
-            obj.user.get_full_name(),
-            obj.user.phone_number
+            '<strong>{name}</strong><br><small style="color: #666;">{phone}</small>',
+            name=obj.user.get_full_name(),
+            phone=obj.user.phone_number or ''
         )
     user_display.short_description = '👤 User'
     
     def category_display(self, obj):
         if obj.category.image:
             return format_html(
-                '<img src="{}" width="24" height="24" '
+                '<img src="{url}" width="24" height="24" '
                 'style="border-radius: 4px; vertical-align: middle; margin-right: 8px;" />'
-                '{}',
-                obj.category.image.url,
-                obj.category.name_uz
+                '{name}',
+                url=obj.category.image.url,
+                name=obj.category.name_uz
             )
         return obj.category.name_uz
     category_display.short_description = '📁 Kategoriya'
@@ -257,18 +217,20 @@ class ConversationAdmin(admin.ModelAdmin):
     def message_count_display(self, obj):
         count = obj.messages.count()
         return format_html(
-            '<span style="color: #007bff; font-weight: bold;">{}</span>',
-            count
+            '<span style="color: #007bff; font-weight: bold;">{count}</span>',
+            count=count
         )
     message_count_display.short_description = '💬'
     
     def is_active_display(self, obj):
         if obj.is_active:
             return format_html(
-                '<span style="color: #28a745;">✅ Faol</span>'
+                '<span style="color: #28a745;">{text}</span>',
+                text='✅ Faol'
             )
         return format_html(
-            '<span style="color: #999;">📦 Arxiv</span>'
+            '<span style="color: #999;">{text}</span>',
+            text='📦 Arxiv'
         )
     is_active_display.short_description = 'Status'
     
@@ -283,7 +245,6 @@ class ConversationAdmin(admin.ModelAdmin):
 
 @admin.register(Message)
 class MessageAdmin(admin.ModelAdmin):
-    """Xabarlar admin"""
     list_display = (
         'id',
         'conversation_info',
@@ -302,19 +263,21 @@ class MessageAdmin(admin.ModelAdmin):
     
     def conversation_info(self, obj):
         return format_html(
-            '#{} - {}',
-            obj.conversation.id,
-            obj.conversation.user.get_full_name()
+            '#{conv_id} - {name}',
+            conv_id=obj.conversation.id,
+            name=obj.conversation.user.get_full_name()
         )
     conversation_info.short_description = 'Suhbat'
     
     def role_display(self, obj):
         if obj.role == 'user':
             return format_html(
-                '<span style="color: #007bff; font-weight: bold;">👤 User</span>'
+                '<span style="color: #007bff; font-weight: bold;">{text}</span>',
+                text='👤 User'
             )
         return format_html(
-            '<span style="color: #28a745; font-weight: bold;">🤖 AI</span>'
+            '<span style="color: #28a745; font-weight: bold;">{text}</span>',
+            text='🤖 AI'
         )
     role_display.short_description = 'Kim'
     
@@ -329,8 +292,8 @@ class MessageAdmin(admin.ModelAdmin):
         count = obj.images.count()
         if count:
             return format_html(
-                '<span style="color: #fd7e14; font-weight: bold;">🖼️ {}</span>',
-                count
+                '<span style="color: #fd7e14; font-weight: bold;">{text}</span>',
+                text=f'🖼️ {count}'
             )
         return '—'
     image_count.short_description = '📷'
@@ -346,7 +309,6 @@ class MessageAdmin(admin.ModelAdmin):
 
 @admin.register(MessageImage)
 class MessageImageAdmin(admin.ModelAdmin):
-    """Rasmlar admin"""
     list_display = (
         'id',
         'image_preview',
@@ -360,9 +322,9 @@ class MessageImageAdmin(admin.ModelAdmin):
     def image_preview(self, obj):
         if obj.image:
             return format_html(
-                '<img src="{}" width="60" height="60" '
+                '<img src="{url}" width="60" height="60" '
                 'style="border-radius: 8px; object-fit: cover;" />',
-                obj.image.url
+                url=obj.image.url
             )
         return '—'
     image_preview.short_description = '📷'
@@ -370,18 +332,18 @@ class MessageImageAdmin(admin.ModelAdmin):
     def image_preview_large(self, obj):
         if obj.image:
             return format_html(
-                '<img src="{}" width="300" '
+                '<img src="{url}" width="300" '
                 'style="border-radius: 12px; max-height: 400px; object-fit: contain;" />',
-                obj.image.url
+                url=obj.image.url
             )
         return '—'
     image_preview_large.short_description = 'Rasm'
     
     def message_info(self, obj):
         return format_html(
-            'Xabar #{} - {}',
-            obj.message.id,
-            obj.message.conversation.user.get_full_name()
+            'Xabar #{msg_id} - {name}',
+            msg_id=obj.message.id,
+            name=obj.message.conversation.user.get_full_name()
         )
     message_info.short_description = 'Xabar'
     
