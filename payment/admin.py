@@ -11,18 +11,7 @@ from .models import PaymentTransaction
 
 @admin.register(PaymentTransaction)
 class PaymentTransactionAdmin(admin.ModelAdmin):
-    """
-    💰 To'lovlar Admin Panel
     
-    ✅ Professional ko'rinish
-    ✅ Statistika (bugungi, haftalik, oylik)
-    ✅ Status ranglar bilan
-    ✅ Provider bo'yicha filter
-    """
-    
-    # ==========================================
-    # LIST DISPLAY - Jadval ustunlari
-    # ==========================================
     list_display = (
         'order_id',
         'user_display',
@@ -36,18 +25,12 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     
     list_display_links = ('order_id',)
     
-    # ==========================================
-    # LIST FILTER - Filtrlar
-    # ==========================================
     list_filter = (
         'status',
         'provider',
         ('created_at', admin.DateFieldListFilter),
     )
     
-    # ==========================================
-    # SEARCH - Qidiruv
-    # ==========================================
     search_fields = (
         'order_id',
         'user__phone_number',
@@ -57,14 +40,8 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         'provider_invoice_id',
     )
     
-    # ==========================================
-    # ORDERING - Tartiblash
-    # ==========================================
     ordering = ('-created_at',)
     
-    # ==========================================
-    # READONLY FIELDS
-    # ==========================================
     readonly_fields = (
         'order_id',
         'created_at',
@@ -72,75 +49,63 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         'provider_invoice_id',
     )
     
-    # ==========================================
-    # FIELDSETS - Tahrirlash sahifasi
-    # ==========================================
     fieldsets = (
-        ('👤 Foydalanuvchi', {
+        ('Foydalanuvchi', {
             'fields': ('user', 'tariff'),
         }),
-        ('💰 To\'lov ma\'lumotlari', {
+        ('To\'lov ma\'lumotlari', {
             'fields': ('amount', 'provider', 'status'),
         }),
-        ('🔗 Tranzaksiya', {
+        ('Tranzaksiya', {
             'fields': ('provider_invoice_id',),
             'classes': ('collapse',),
         }),
-        ('📅 Vaqt', {
+        ('Vaqt', {
             'fields': ('created_at', 'updated_at'),
             'classes': ('collapse',),
         }),
     )
     
-    # ==========================================
-    # PAGINATION
-    # ==========================================
     list_per_page = 30
     
-    # ==========================================
-    # DISPLAY METHODS
-    # ==========================================
-    
     def user_display(self, obj):
-        """👤 Foydalanuvchi"""
         if obj.user:
             full_name = obj.user.get_full_name() if hasattr(obj.user, 'get_full_name') else ''
-            phone = obj.user.phone_number
+            phone = obj.user.phone_number or ''
             if full_name:
                 return format_html(
-                    '<strong>{}</strong><br>'
-                    '<small style="color: #666;">{}</small>',
-                    full_name, phone
+                    '<strong>{name}</strong><br>'
+                    '<small style="color: #666;">{phone}</small>',
+                    name=full_name,
+                    phone=phone
                 )
             return phone
         return '—'
-    user_display.short_description = '👤 Foydalanuvchi'
+    user_display.short_description = 'Foydalanuvchi'
     
     def tariff_display(self, obj):
-        """📦 Tarif"""
         if obj.tariff:
             return format_html(
-                '<span style="color: #007bff; font-weight: bold;">{}</span><br>'
-                '<small style="color: #666;">{} kun</small>',
-                obj.tariff.name,
-                obj.tariff.duration_days
+                '<span style="color: #007bff; font-weight: bold;">{name}</span><br>'
+                '<small style="color: #666;">{days} kun</small>',
+                name=obj.tariff.name,
+                days=obj.tariff.duration_days
             )
         return '—'
-    tariff_display.short_description = '📦 Tarif'
+    tariff_display.short_description = 'Tarif'
     
     def amount_display(self, obj):
-        """💰 Summa"""
-        formatted = f'{obj.amount:,.0f}'
+        som = obj.amount / 100
+        formatted = f'{som:,.0f}'
         return format_html(
             '<span style="color: #28a745; font-weight: bold; font-size: 14px;">'
-            '{} so\'m</span>',
-            formatted
+            '{amount} so\'m</span>',
+            amount=formatted
         )
-    amount_display.short_description = '💰 Summa'
+    amount_display.short_description = 'Summa'
     amount_display.admin_order_field = 'amount'
     
     def provider_display(self, obj):
-        """🏦 To'lov tizimi"""
         colors = {
             'payme': '#00CDCD',
             'click': '#00A1E4',
@@ -151,17 +116,18 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         }
         color = colors.get(obj.provider, '#666')
         icon = icons.get(obj.provider, '💰')
+        provider_text = f'{icon} {obj.provider.upper()}'
         
         return format_html(
-            '<span style="background: {}; color: white; padding: 4px 12px; '
+            '<span style="background: {color}; color: white; padding: 4px 12px; '
             'border-radius: 15px; font-weight: bold; font-size: 11px;">'
-            '{} {}</span>',
-            color, icon, obj.provider.upper()
+            '{text}</span>',
+            color=color,
+            text=provider_text
         )
-    provider_display.short_description = '🏦 Tizim'
+    provider_display.short_description = 'Tizim'
     
     def status_badge(self, obj):
-        """📊 Status"""
         status_config = {
             'created': ('🆕 Yaratildi', '#17a2b8', '#fff'),
             'pending': ('⏳ Kutilmoqda', '#ffc107', '#000'),
@@ -174,77 +140,65 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         text, bg_color, text_color = config
         
         return format_html(
-            '<span style="background: {}; color: {}; padding: 4px 12px; '
+            '<span style="background: {bg}; color: {color}; padding: 4px 12px; '
             'border-radius: 15px; font-weight: bold; font-size: 11px; '
-            'white-space: nowrap;">{}</span>',
-            bg_color, text_color, text
+            'white-space: nowrap;">{text}</span>',
+            bg=bg_color,
+            color=text_color,
+            text=text
         )
-    status_badge.short_description = '📊 Status'
+    status_badge.short_description = 'Status'
     status_badge.admin_order_field = 'status'
     
     def invoice_display(self, obj):
-        """🔗 Invoice ID"""
         if obj.provider_invoice_id:
             short_id = obj.provider_invoice_id[:12] + '...' if len(obj.provider_invoice_id) > 12 else obj.provider_invoice_id
             return format_html(
                 '<code style="background: #f8f9fa; padding: 2px 6px; '
-                'border-radius: 4px; font-size: 11px;">{}</code>',
-                short_id
+                'border-radius: 4px; font-size: 11px;">{invoice}</code>',
+                invoice=short_id
             )
-        return format_html('<span style="color: #999;">—</span>')
-    invoice_display.short_description = '🔗 Invoice'
+        return format_html('<span style="color: #999;">{text}</span>', text='—')
+    invoice_display.short_description = 'Invoice'
     
     def created_at_display(self, obj):
-        """📅 Sana"""
+        date_str = obj.created_at.strftime('%d.%m.%Y')
+        time_str = obj.created_at.strftime('%H:%M')
         return format_html(
-            '<span style="white-space: nowrap;">{}</span><br>'
-            '<small style="color: #666;">{}</small>',
-            obj.created_at.strftime('%d.%m.%Y'),
-            obj.created_at.strftime('%H:%M')
+            '<span style="white-space: nowrap;">{date}</span><br>'
+            '<small style="color: #666;">{time}</small>',
+            date=date_str,
+            time=time_str
         )
-    created_at_display.short_description = '📅 Sana'
+    created_at_display.short_description = 'Sana'
     created_at_display.admin_order_field = 'created_at'
     
-    # ==========================================
-    # CHANGELIST VIEW - STATISTIKA
-    # ==========================================
-    
     def changelist_view(self, request, extra_context=None):
-        """Statistika bilan ro'yxat"""
-        
-        # Vaqt oralig'lari
         now = timezone.now()
         today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         week_start = today_start - timedelta(days=now.weekday())
         month_start = today_start.replace(day=1)
         
-        # Faqat PAID to'lovlar
         paid_payments = PaymentTransaction.objects.filter(status='paid')
         
-        # Bugungi
         today_stats = paid_payments.filter(
             updated_at__gte=today_start
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
-        # Haftalik
         week_stats = paid_payments.filter(
             updated_at__gte=week_start
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
-        # Oylik
         month_stats = paid_payments.filter(
             updated_at__gte=month_start
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
-        # Jami
         all_stats = paid_payments.aggregate(total=Sum('amount'), count=Count('order_id'))
         
-        # Pending
         pending_stats = PaymentTransaction.objects.filter(
             status='pending'
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
-        # Provider bo'yicha (oylik)
         payme_stats = paid_payments.filter(
             provider='payme', updated_at__gte=month_start
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
@@ -287,41 +241,25 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         
         return super().changelist_view(request, extra_context)
     
-    # ==========================================
-    # ACTIONS - Tezkor amallar
-    # ==========================================
     actions = ['mark_as_paid', 'mark_as_cancelled']
     
-    @admin.action(description='✅ Tanlangan to\'lovlarni TO\'LANGAN deb belgilash')
+    @admin.action(description='✅ To\'langan deb belgilash')
     def mark_as_paid(self, request, queryset):
-        """Pending to'lovlarni paid qilish"""
         count = queryset.filter(status='pending').update(
             status='paid',
             updated_at=timezone.now()
         )
-        self.message_user(
-            request, 
-            f'✅ {count} ta to\'lov muvaffaqiyatli to\'langan deb belgilandi.'
-        )
+        self.message_user(request, f'✅ {count} ta to\'lov to\'langan deb belgilandi.')
     
-    @admin.action(description='🚫 Tanlangan to\'lovlarni BEKOR QILISH')
+    @admin.action(description='🚫 Bekor qilish')
     def mark_as_cancelled(self, request, queryset):
-        """To'lovlarni bekor qilish"""
         count = queryset.exclude(status='paid').update(
             status='cancelled',
             updated_at=timezone.now()
         )
-        self.message_user(
-            request, 
-            f'🚫 {count} ta to\'lov bekor qilindi.'
-        )
-    
-    # ==========================================
-    # PERMISSIONS
-    # ==========================================
+        self.message_user(request, f'🚫 {count} ta to\'lov bekor qilindi.')
     
     def has_delete_permission(self, request, obj=None):
-        """Paid to'lovlarni o'chirishga ruxsat yo'q"""
         if obj and obj.status == 'paid':
             return False
         return super().has_delete_permission(request, obj)
