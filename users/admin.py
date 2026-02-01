@@ -13,15 +13,10 @@ from tariffs.models import ClientTariff
 class UserAdmin(BaseUserAdmin):
     """
     User Admin Panel
-    
-    ✅ Profil rasm preview
-    ✅ Obuna holati (ranglar bilan)
-    ✅ Emoji statuslar
-    ✅ Bulk actions
     """
     
     # ==========================================
-    # LIST DISPLAY - Jadval ustunlari
+    # LIST DISPLAY
     # ==========================================
     list_display = (
         'profile_image_small',
@@ -36,9 +31,6 @@ class UserAdmin(BaseUserAdmin):
     
     list_display_links = ('phone_number', 'full_name_display')
     
-    # ==========================================
-    # LIST FILTER - Filtrlar
-    # ==========================================
     list_filter = (
         'is_active',
         'is_staff',
@@ -48,9 +40,6 @@ class UserAdmin(BaseUserAdmin):
         ('date_joined', admin.DateFieldListFilter),
     )
     
-    # ==========================================
-    # SEARCH - Qidiruv
-    # ==========================================
     search_fields = (
         'phone_number',
         'email',
@@ -58,14 +47,8 @@ class UserAdmin(BaseUserAdmin):
         'last_name',
     )
     
-    # ==========================================
-    # ORDERING - Tartiblash
-    # ==========================================
     ordering = ('-date_joined',)
     
-    # ==========================================
-    # READONLY FIELDS
-    # ==========================================
     readonly_fields = (
         'date_joined',
         'last_login',
@@ -74,7 +57,7 @@ class UserAdmin(BaseUserAdmin):
     )
     
     # ==========================================
-    # FIELDSETS - Tahrirlash sahifasi
+    # FIELDSETS
     # ==========================================
     fieldsets = (
         ('👤 Asosiy ma\'lumotlar', {
@@ -126,9 +109,6 @@ class UserAdmin(BaseUserAdmin):
         }),
     )
     
-    # ==========================================
-    # ADD FIELDSETS - Yangi user qo'shish
-    # ==========================================
     add_fieldsets = (
         ('👤 Asosiy', {
             'classes': ('wide',),
@@ -142,9 +122,6 @@ class UserAdmin(BaseUserAdmin):
         }),
     )
     
-    # ==========================================
-    # PAGINATION
-    # ==========================================
     list_per_page = 25
     
     # ==========================================
@@ -155,19 +132,19 @@ class UserAdmin(BaseUserAdmin):
         """Jadvalda kichik profil rasm"""
         if obj.profile_image:
             return format_html(
-                '<img src="{}" width="40" height="40" '
+                '<img src="{url}" width="40" height="40" '
                 'style="border-radius: 50%; object-fit: cover; '
                 'border: 2px solid #ddd;" />',
-                obj.profile_image.url
+                url=obj.profile_image.url
             )
-        # Default avatar
+        initial = obj.first_name[0].upper() if obj.first_name else '?'
         return format_html(
             '<div style="width: 40px; height: 40px; '
             'background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); '
             'border-radius: 50%; display: flex; align-items: center; '
             'justify-content: center; color: white; font-weight: bold; '
-            'font-size: 14px;">{}</div>',
-            obj.first_name[0].upper() if obj.first_name else '?'
+            'font-size: 14px;">{initial}</div>',
+            initial=initial
         )
     profile_image_small.short_description = '📷'
     
@@ -175,18 +152,19 @@ class UserAdmin(BaseUserAdmin):
         """Tahrirlash sahifasida katta rasm"""
         if obj.profile_image:
             return format_html(
-                '<img src="{}" width="150" height="150" '
+                '<img src="{url}" width="150" height="150" '
                 'style="border-radius: 10px; object-fit: cover; '
                 'box-shadow: 0 4px 12px rgba(0,0,0,0.15);" />',
-                obj.profile_image.url
+                url=obj.profile_image.url
             )
+        initial = obj.first_name[0].upper() if obj.first_name else '?'
         return format_html(
             '<div style="width: 150px; height: 150px; '
             'background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); '
             'border-radius: 10px; display: flex; align-items: center; '
             'justify-content: center; color: white; font-size: 48px; '
-            'font-weight: bold;">{}</div>',
-            obj.first_name[0].upper() if obj.first_name else '?'
+            'font-weight: bold;">{initial}</div>',
+            initial=initial
         )
     profile_image_preview.short_description = 'Rasm'
     
@@ -199,16 +177,18 @@ class UserAdmin(BaseUserAdmin):
         name = obj.get_full_name()
         if name:
             return name
-        return format_html('<span style="color: #999;">—</span>')
+        return format_html('<span style="color: #999;">{text}</span>', text='—')
     full_name_display.short_description = '👤 Ism'
     full_name_display.admin_order_field = 'first_name'
     
     def date_joined_display(self, obj):
         """Sana (chiroyli)"""
+        date_str = obj.date_joined.strftime('%d.%m.%Y')
+        time_str = obj.date_joined.strftime('%H:%M')
         return format_html(
-            '{} <small style="color: #888;">{}</small>',
-            obj.date_joined.strftime('%d.%m.%Y'),
-            obj.date_joined.strftime('%H:%M')
+            '{date} <small style="color: #888;">{time}</small>',
+            date=date_str,
+            time=time_str
         )
     date_joined_display.short_description = '📅 Sana'
     date_joined_display.admin_order_field = 'date_joined'
@@ -221,10 +201,12 @@ class UserAdmin(BaseUserAdmin):
         """Faol/Nofaol"""
         if obj.is_active:
             return format_html(
-                '<span style="color: #28a745; font-weight: bold;">✅ Faol</span>'
+                '<span style="color: #28a745; font-weight: bold;">{text}</span>',
+                text='✅ Faol'
             )
         return format_html(
-            '<span style="color: #dc3545; font-weight: bold;">🚫 Bloklangan</span>'
+            '<span style="color: #dc3545; font-weight: bold;">{text}</span>',
+            text='🚫 Bloklangan'
         )
     active_status_display.short_description = '⚡ Holat'
     active_status_display.admin_order_field = 'is_active'
@@ -233,14 +215,17 @@ class UserAdmin(BaseUserAdmin):
         """Admin rol"""
         if obj.is_superuser:
             return format_html(
-                '<span style="color: #6f42c1; font-weight: bold;">👑 Super</span>'
+                '<span style="color: #6f42c1; font-weight: bold;">{text}</span>',
+                text='👑 Super'
             )
         elif obj.is_staff:
             return format_html(
-                '<span style="color: #007bff; font-weight: bold;">🛡️ Staff</span>'
+                '<span style="color: #007bff; font-weight: bold;">{text}</span>',
+                text='🛡️ Staff'
             )
         return format_html(
-            '<span style="color: #6c757d;">👤 User</span>'
+            '<span style="color: #6c757d;">{text}</span>',
+            text='👤 User'
         )
     staff_status_display.short_description = '🔑 Rol'
     staff_status_display.admin_order_field = 'is_staff'
@@ -251,112 +236,101 @@ class UserAdmin(BaseUserAdmin):
     
     def subscription_status_display(self, obj):
         """Obuna holati (qisqa)"""
-        subscription = ClientTariff.objects.filter(
-            user=obj,
-            status='active',
-            expires_at__gt=timezone.now()
-        ).select_related('tariff').first()
-        
-        if subscription:
-            days = (subscription.expires_at - timezone.now()).days
+        try:
+            subscription = ClientTariff.objects.filter(
+                user=obj,
+                status='active',
+                expires_at__gt=timezone.now()
+            ).select_related('tariff').first()
             
-            if days <= 0:
-                return format_html(
-                    '<span style="color: #dc3545; font-weight: bold;">'
-                    '🔥 Bugun!</span>'
-                )
-            elif days <= 3:
-                return format_html(
-                    '<span style="color: #fd7e14; font-weight: bold;">'
-                    '⚠️ {} kun</span>',
-                    days
-                )
-            elif days <= 7:
-                return format_html(
-                    '<span style="color: #ffc107; font-weight: bold;">'
-                    '📅 {} kun</span>',
-                    days
-                )
-            else:
-                return format_html(
-                    '<span style="color: #28a745; font-weight: bold;">'
-                    '✅ {} kun</span>',
-                    days
-                )
+            if subscription:
+                days = (subscription.expires_at - timezone.now()).days
+                
+                if days <= 0:
+                    return format_html(
+                        '<span style="color: #dc3545; font-weight: bold;">{text}</span>',
+                        text='🔥 Bugun!'
+                    )
+                elif days <= 3:
+                    return format_html(
+                        '<span style="color: #fd7e14; font-weight: bold;">{text}</span>',
+                        text=f'⚠️ {days} kun'
+                    )
+                elif days <= 7:
+                    return format_html(
+                        '<span style="color: #ffc107; font-weight: bold;">{text}</span>',
+                        text=f'📅 {days} kun'
+                    )
+                else:
+                    return format_html(
+                        '<span style="color: #28a745; font-weight: bold;">{text}</span>',
+                        text=f'✅ {days} kun'
+                    )
+        except Exception:
+            pass
         
         return format_html(
-            '<span style="color: #dc3545;">❌ Yo\'q</span>'
+            '<span style="color: #dc3545;">{text}</span>',
+            text="❌ Yo'q"
         )
     subscription_status_display.short_description = '💳 Obuna'
     
     def subscription_detail_display(self, obj):
-        """Obuna tafsilotlari (katta)"""
-        subscription = ClientTariff.objects.filter(
-            user=obj,
-            status='active',
-            expires_at__gt=timezone.now()
-        ).select_related('tariff').first()
-        
-        if subscription:
-            days = (subscription.expires_at - timezone.now()).days
+        """Obuna tafsilotlari"""
+        try:
+            subscription = ClientTariff.objects.filter(
+                user=obj,
+                status='active',
+                expires_at__gt=timezone.now()
+            ).select_related('tariff').first()
             
-            if days <= 3:
-                color = '#dc3545'
-                status_text = '⚠️ Tez orada tugaydi!'
-            elif days <= 7:
-                color = '#fd7e14'
-                status_text = '📅 1 hafta ichida tugaydi'
-            else:
-                color = '#28a745'
-                status_text = '✅ Faol'
-            
-            return format_html(
-                '''
-                <div style="background: #f8f9fa; padding: 15px; 
-                            border-radius: 8px; border-left: 4px solid {}; 
-                            max-width: 350px;">
-                    <div style="margin-bottom: 10px; font-weight: bold; color: {};">
-                        {}
-                    </div>
-                    <table style="width: 100%;">
-                        <tr>
-                            <td style="padding: 4px 0; color: #666;">📦 Tarif:</td>
-                            <td style="padding: 4px 0; font-weight: bold;">{}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 4px 0; color: #666;">💰 Narx:</td>
-                            <td style="padding: 4px 0;">{:,.0f} so'm</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 4px 0; color: #666;">⏰ Tugash:</td>
-                            <td style="padding: 4px 0;">{}</td>
-                        </tr>
-                        <tr>
-                            <td style="padding: 4px 0; color: #666;">⏳ Qoldi:</td>
-                            <td style="padding: 4px 0; font-weight: bold; color: {};">
-                                {} kun
-                            </td>
-                        </tr>
-                    </table>
-                </div>
-                ''',
-                color, color, status_text,
-                subscription.tariff.name,
-                subscription.tariff.price,
-                subscription.expires_at.strftime('%d.%m.%Y %H:%M'),
-                color, days
-            )
+            if subscription:
+                days = (subscription.expires_at - timezone.now()).days
+                
+                if days <= 3:
+                    color = '#dc3545'
+                    status_text = '⚠️ Tez orada tugaydi!'
+                elif days <= 7:
+                    color = '#fd7e14'
+                    status_text = '📅 1 hafta ichida tugaydi'
+                else:
+                    color = '#28a745'
+                    status_text = '✅ Faol'
+                
+                return format_html(
+                    '<div style="background: #f8f9fa; padding: 15px; '
+                    'border-radius: 8px; border-left: 4px solid {color}; '
+                    'max-width: 350px;">'
+                    '<div style="margin-bottom: 10px; font-weight: bold; color: {color};">'
+                    '{status}'
+                    '</div>'
+                    '<table style="width: 100%;">'
+                    '<tr><td style="padding: 4px 0; color: #666;">📦 Tarif:</td>'
+                    '<td style="padding: 4px 0; font-weight: bold;">{tariff}</td></tr>'
+                    '<tr><td style="padding: 4px 0; color: #666;">💰 Narx:</td>'
+                    '<td style="padding: 4px 0;">{price} so\'m</td></tr>'
+                    '<tr><td style="padding: 4px 0; color: #666;">⏰ Tugash:</td>'
+                    '<td style="padding: 4px 0;">{expires}</td></tr>'
+                    '<tr><td style="padding: 4px 0; color: #666;">⏳ Qoldi:</td>'
+                    '<td style="padding: 4px 0; font-weight: bold; color: {color};">'
+                    '{days} kun</td></tr>'
+                    '</table></div>',
+                    color=color,
+                    status=status_text,
+                    tariff=subscription.tariff.name,
+                    price=f'{subscription.tariff.price:,.0f}',
+                    expires=subscription.expires_at.strftime('%d.%m.%Y %H:%M'),
+                    days=days
+                )
+        except Exception:
+            pass
         
         return format_html(
-            '''
-            <div style="background: #fff3cd; padding: 15px; 
-                        border-radius: 8px; border-left: 4px solid #ffc107; 
-                        max-width: 350px;">
-                <span style="color: #856404;">
-                    ⚠️ <strong>Faol obuna yo'q</strong>
-                </span>
-            </div>
-            '''
+            '<div style="background: #fff3cd; padding: 15px; '
+            'border-radius: 8px; border-left: 4px solid #ffc107; '
+            'max-width: 350px;">'
+            '<span style="color: #856404;">{text}</span></div>',
+            text="⚠️ Faol obuna yo'q"
         )
     subscription_detail_display.short_description = 'Obuna tafsilotlari'
     
@@ -375,8 +349,5 @@ class UserAdmin(BaseUserAdmin):
         count = queryset.filter(is_superuser=False).update(is_active=False)
         self.message_user(request, f'🚫 {count} ta user bloklandi.')
     
-    # ==========================================
-    # OPTIMIZATION
-    # ==========================================
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related('groups')
