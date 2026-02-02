@@ -1,18 +1,10 @@
-# ============================================
-# payment_payme/urls.py
-# ============================================
+# payment/urls.py - SHU HOLDA QOLADI
 from django.urls import path
-from .views import PaymePayView, PaymeWebhookAPIView
+from .views import PaymePayView, PaymeWebhookView
 
-app_name = 'payment_payme'
+app_name = 'payment'
 
 urlpatterns = [
-    # To'lov - User bu URL'ga o'tsa Payme'ga redirect bo'ladi
-    # GET /api/payme/pay/<tariff_id>/
     path('pay/<int:tariff_id>/', PaymePayView.as_view(), name='pay'),
-    
-    # Webhook - Payme serveri chaqiradi
-    # POST /api/payme/webhook/
-    path('webhook/', PaymeWebhookAPIView.as_view(), name='webhook'),
+    path('webhook/', PaymeWebhookView.as_view(), name='webhook'),
 ]
-

@@ -1,14 +1,15 @@
 # ============================================
-# payment_payme/views.py - TO'LIQ TUZATILGAN
+# payment/views.py - PAYME TO'LOV TIZIMI
 # ============================================
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated,AllowAny
+from rest_framework.permissions import IsAuthenticated, AllowAny
 from django.shortcuts import get_object_or_404, redirect
 from django.conf import settings
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
+from datetime import timedelta
 import logging
 from payme import Payme
 from payme.views import PaymeWebHookAPIView
@@ -34,18 +35,13 @@ class PaymePayView(APIView):
     PAYME ORQALI TO'LOV
     
     GET /api/payme/pay/<tariff_id>/
-    
-    User login qilgan bo'lishi SHART!
     """
     permission_classes = [IsAuthenticated]
     
     def get(self, request, tariff_id):
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
         
-        # ============================================
-        # 1. ORDER YARATISH
-        # Amount TIYINDA saqlanadi (so'm * 100)
-        # ============================================
+        # ORDER YARATISH
         order = PaymentTransaction.objects.create(
             user=request.user,
             tariff=tariff,
@@ -54,28 +50,22 @@ class PaymePayView(APIView):
             status='pending'
         )
         
-        logger.info(f"[PAYME] Order: ID={order.id}, User={request.user.id}, Tariff={tariff.id}, Amount={order.amount} tiyin")
+        logger.info(f"[PAYME] Order: ID={order.order_id}, User={request.user.id}, Tariff={tariff.id}, Amount={order.amount} tiyin")
         
-        # ============================================
-        # 2. PAYMENT URL YARATISH
-        # ============================================
         try:
             site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
             return_url = f"{site_url}/payment/success/"
             
-            # Payme URL yaratish (amount SO'MDA - kutubxona o'zi tiyinga o'giradi)
+            # Payme URL yaratish - order_id ishlatamiz
             payment_url = payme.initializer.generate_pay_link(
-                id=order.id,
-                amount=int(tariff.price),  # SO'MDA: 47000
+                id=order.order_id,  # ← order_id ishlatamiz
+                amount=int(tariff.price),  # SO'MDA
                 return_url=return_url
             )
             
-            device = "Mobil" if is_mobile(request) else "Kompyuter"
+            device = "📱 Mobil" if is_mobile(request) else "💻 Kompyuter"
             logger.info(f"[PAYME] {device} - Redirect: {payment_url}")
             
-            # ============================================
-            # 3. PAYME SAHIFASIGA REDIRECT
-            # ============================================
             return redirect(payment_url)
             
         except Exception as e:
@@ -90,40 +80,40 @@ class PaymePayView(APIView):
 
 
 @method_decorator(csrf_exempt, name='dispatch')
-class PaymeWebhookAPIView(PaymeWebHookAPIView):
+class PaymeWebhookView(PaymeWebHookAPIView):
     """
     PAYME WEBHOOK
     
     POST /api/payme/webhook/
-    
-    Payme serveri bu URL'ga to'lov natijasini yuboradi.
-    Webhook URL: https://xannaofficial.uz/api/payme/webhook/
     """
-    authentication_classes = []          # 🔥 MUHIM
+    authentication_classes = []
     permission_classes = [AllowAny]
+    
     def successfully_payment(self, params, transaction):
         """TO'LOV MUVAFFAQIYATLI"""
         logger.info(f"[PAYME WEBHOOK] To'lov keldi: {transaction.transaction_id}")
         
         try:
+            # order_id orqali topish
+            order_id = transaction.account.get('order_id')
             order = PaymentTransaction.objects.get(
-                id=transaction.account_id,
+                order_id=order_id,  # ← order_id ishlatamiz
                 provider='payme'
             )
-            logger.info(f"[PAYME] Order topildi: ID={order.id}, User={order.user_id}")
+            logger.info(f"[PAYME] Order topildi: ID={order.order_id}, User={order.user_id}")
         except PaymentTransaction.DoesNotExist:
-            logger.error(f"[PAYME ERROR] Order topilmadi: {transaction.account_id}")
+            logger.error(f"[PAYME ERROR] Order topilmadi: {order_id}")
             return
         
         if order.status == 'paid':
-            logger.warning(f"[PAYME] Allaqachon paid: {order.id}")
+            logger.warning(f"[PAYME] Allaqachon paid: {order.order_id}")
             return
         
         # PAID qilish
         order.status = 'paid'
         order.provider_invoice_id = str(transaction.transaction_id)
-        order.save(update_fields=['status', 'provider_invoice_id'])
-        logger.info(f"[PAYME] Order PAID: {order.id}")
+        order.save(update_fields=['status', 'provider_invoice_id', 'updated_at'])
+        logger.info(f"[PAYME] Order PAID: {order.order_id}")
         
         # Obuna aktivlashtirish
         self._activate_subscription(order.user, order.tariff)
@@ -133,13 +123,14 @@ class PaymeWebhookAPIView(PaymeWebHookAPIView):
         logger.info(f"[PAYME WEBHOOK] Bekor: {transaction.transaction_id}")
         
         try:
+            order_id = transaction.account.get('order_id')
             order = PaymentTransaction.objects.get(
-                id=transaction.account_id,
+                order_id=order_id,
                 provider='payme'
             )
             order.status = 'cancelled'
-            order.save(update_fields=['status'])
-            logger.info(f"[PAYME] Order cancelled: {order.id}")
+            order.save(update_fields=['status', 'updated_at'])
+            logger.info(f"[PAYME] Order cancelled: {order.order_id}")
         except Exception as e:
             logger.error(f"[PAYME ERROR] {e}")
     
@@ -158,14 +149,14 @@ class PaymeWebhookAPIView(PaymeWebHookAPIView):
         if active_sub:
             # UZAYTIRISH
             old_expires = active_sub.expires_at
-            new_expires = old_expires + tariff.get_duration_timedelta()
+            new_expires = old_expires + timedelta(days=tariff.duration_days)
             active_sub.expires_at = new_expires
-            active_sub.save(update_fields=['expires_at'])
+            active_sub.save(update_fields=['expires_at', 'updated_at'])
             logger.info(f"[SUBSCRIPTION] UZAYTIRILDI: +{tariff.duration_days} kun")
         else:
             # YANGI OBUNA
             ClientTariff.objects.filter(user=user, status='active').update(status='expired')
-            new_expires = now + tariff.get_duration_timedelta()
+            new_expires = now + timedelta(days=tariff.duration_days)
             ClientTariff.objects.create(
                 user=user,
                 tariff=tariff,
