@@ -20,8 +20,14 @@ class TariffAdmin(admin.ModelAdmin):
     
     def status_badge(self, obj):
         if obj.is_active:
-            return format_html('<span style="color: green;">✓ ACTIVE</span>')
-        return format_html('<span style="color: red;">✗ INACTIVE</span>')
+            return format_html(
+                '<span style="color: green;">{text}</span>',
+                text='✓ ACTIVE'
+            )
+        return format_html(
+            '<span style="color: red;">{text}</span>',
+            text='✗ INACTIVE'
+        )
     status_badge.short_description = 'Status'
 
 
@@ -41,48 +47,47 @@ class ClientTariffAdmin(admin.ModelAdmin):
     readonly_fields = ('created_at', 'expires_at')
     
     def status_badge(self, obj):
-        """Ranglik status"""
         now = timezone.now()
         
         if obj.status == 'active':
             if obj.expires_at and obj.expires_at <= now:
-                # Vaqti o'tgan lekin status aktiv
                 return format_html(
-                    '<span style="color: red; font-weight: bold;">⚠️ EXPIRED (update needed)</span>'
+                    '<span style="color: red; font-weight: bold;">{text}</span>',
+                    text='⚠️ EXPIRED (update needed)'
                 )
             else:
                 return format_html(
-                    '<span style="color: green; font-weight: bold;">✅ ACTIVE</span>'
+                    '<span style="color: green; font-weight: bold;">{text}</span>',
+                    text='✅ ACTIVE'
                 )
         elif obj.status == 'expired':
             return format_html(
-                '<span style="color: orange; font-weight: bold;">⏰ EXPIRED</span>'
+                '<span style="color: orange; font-weight: bold;">{text}</span>',
+                text='⏰ EXPIRED'
             )
         else:
             return format_html(
-                '<span style="color: red; font-weight: bold;">❌ CANCELLED</span>'
+                '<span style="color: red; font-weight: bold;">{text}</span>',
+                text='❌ CANCELLED'
             )
     status_badge.short_description = 'Status'
     
     def time_info(self, obj):
-        """Vaqt ma'lumoti"""
         if not obj.expires_at:
             return "—"
         
         now = timezone.now()
         
         if obj.expires_at <= now:
-            # O'tgan
             delta = now - obj.expires_at
             days = delta.days
             hours = delta.seconds // 3600
-            
+            text = f'Tugagan: {days} kun {hours} soat oldin'
             return format_html(
-                '<span style="color: red;">Tugagan: {} kun {} soat oldin</span>',
-                days, hours
+                '<span style="color: red;">{text}</span>',
+                text=text
             )
         else:
-            # Qolgan
             delta = obj.expires_at - now
             days = delta.days
             hours = delta.seconds // 3600
@@ -92,24 +97,22 @@ class ClientTariffAdmin(admin.ModelAdmin):
             else:
                 color = 'green'
             
+            text = f'Qolgan: {days} kun {hours} soat'
             return format_html(
-                '<span style="color: {};">Qolgan: {} kun {} soat</span>',
-                color, days, hours
+                '<span style="color: {color};">{text}</span>',
+                color=color,
+                text=text
             )
-    
     time_info.short_description = 'Vaqt'
     
     actions = ['mark_as_expired', 'mark_as_active']
     
     def mark_as_expired(self, request, queryset):
-        """Tanlangan obunalarni expired qilish"""
         updated = queryset.update(status='expired')
         self.message_user(request, f'{updated} ta obuna expired qilindi.')
     mark_as_expired.short_description = 'Expired qilish'
     
     def mark_as_active(self, request, queryset):
-        """Tanlangan obunalarni active qilish"""
         updated = queryset.update(status='active')
         self.message_user(request, f'{updated} ta obuna active qilindi.')
     mark_as_active.short_description = 'Active qilish'
-
