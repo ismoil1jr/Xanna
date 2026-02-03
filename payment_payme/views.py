@@ -61,13 +61,12 @@ class PaymePayView(APIView):
             site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
             return_url = f"{site_url}/payment/success/"
             
-            # Payme URL yaratish
-            # generate_pay_link amount ni SO'M da kutadi, o'zi tiyin'ga o'giradi
+            # YANGI:
             payment_url = payme.initializer.generate_pay_link(
                 id=order.order_id,
-                amount=int(tariff.price),  # SO'M da: 47000
+                amount=int(tariff.price * 100),  # 4700000 (kutubxona yana *100 = 470000000)
                 return_url=return_url
-            )
+)
             
             device = "📱 Mobil" if is_mobile(request) else "💻 Kompyuter"
             logger.info(f"[PAYME] {device} - Redirect: {payment_url}")
