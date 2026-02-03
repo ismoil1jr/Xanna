@@ -50,7 +50,7 @@ class PaymePayView(APIView):
         order = PaymentTransaction.objects.create(
             user=request.user,
             tariff=tariff,
-            amount=int(tariff.price * 100),  # 47000 * 100 = 4700000 tiyin
+            amount=int(tariff.price),  # 47000 * 100 = 4700000 tiyin
             provider='payme',
             status='pending'
         )
@@ -64,7 +64,7 @@ class PaymePayView(APIView):
             # YANGI:
             payment_url = payme.initializer.generate_pay_link(
                 id=order.order_id,
-                amount=int(tariff.price),  # 4700000 (kutubxona yana *100 = 470000000)
+                amount=int(tariff.price * 100),  # 4700000 (kutubxona yana *100 = 470000000)
                 return_url=return_url
 )
             
