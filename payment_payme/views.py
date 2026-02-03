@@ -50,7 +50,7 @@ class PaymePayView(APIView):
         order = PaymentTransaction.objects.create(
             user=request.user,
             tariff=tariff,
-            amount=int(tariff.price),  # 47000 * 100 = 4700000 tiyin
+            amount=int(tariff.price * 100),  # 47000 * 100 = 4700000 tiyin
             provider='payme',
             status='pending'
         )
