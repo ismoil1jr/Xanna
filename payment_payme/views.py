@@ -59,12 +59,12 @@ class PaymePayView(APIView):
         
         try:
             site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
-            return_url = f"{site_url}/payment/success/"
+            return_url = f"{site_url}"
             
             # YANGI:
             payment_url = payme.initializer.generate_pay_link(
                 id=order.order_id,
-                amount=int(tariff.price * 100),  # 4700000 (kutubxona yana *100 = 470000000)
+                amount=int(tariff.price),  # 4700000 (kutubxona yana *100 = 470000000)
                 return_url=return_url
 )
             
