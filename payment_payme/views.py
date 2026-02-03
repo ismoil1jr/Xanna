@@ -11,6 +11,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from datetime import timedelta
 import logging
+
 from payme import Payme
 from payme.views import PaymeWebHookAPIView
 
@@ -30,6 +31,10 @@ def is_mobile(request):
     return any(kw in user_agent for kw in mobile_keywords)
 
 
+# ============================================
+# TO'LOV YARATISH VA PAYME'GA YO'NALTIRISH
+# ============================================
+
 class PaymePayView(APIView):
     """
     PAYME ORQALI TO'LOV
@@ -41,11 +46,11 @@ class PaymePayView(APIView):
     def get(self, request, tariff_id):
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
         
-        # ORDER YARATISH
+        # ORDER YARATISH (tiyin da)
         order = PaymentTransaction.objects.create(
             user=request.user,
             tariff=tariff,
-            amount=int(tariff.price * 100),  # TIYINDA: 47000 so'm = 4700000 tiyin
+            amount=int(tariff.price * 100),  # 47000 * 100 = 4700000 tiyin
             provider='payme',
             status='pending'
         )
@@ -56,10 +61,11 @@ class PaymePayView(APIView):
             site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
             return_url = f"{site_url}/payment/success/"
             
-            # Payme URL yaratish - order_id ishlatamiz
+            # Payme URL yaratish
+            # generate_pay_link amount ni SO'M da kutadi, o'zi tiyin'ga o'giradi
             payment_url = payme.initializer.generate_pay_link(
-                id=order.order_id,  # ← order_id ishlatamiz
-                amount=int(tariff.price),  # SO'MDA
+                id=order.order_id,
+                amount=int(tariff.price),  # SO'M da: 47000
                 return_url=return_url
             )
             
@@ -79,6 +85,10 @@ class PaymePayView(APIView):
             }, status=500)
 
 
+# ============================================
+# PAYME WEBHOOK
+# ============================================
+
 @method_decorator(csrf_exempt, name='dispatch')
 class PaymeWebhookView(PaymeWebHookAPIView):
     """
@@ -94,10 +104,9 @@ class PaymeWebhookView(PaymeWebHookAPIView):
         logger.info(f"[PAYME WEBHOOK] To'lov keldi: {transaction.transaction_id}")
         
         try:
-            # order_id orqali topish
             order_id = transaction.account.get('order_id')
             order = PaymentTransaction.objects.get(
-                order_id=order_id,  # ← order_id ishlatamiz
+                order_id=order_id,
                 provider='payme'
             )
             logger.info(f"[PAYME] Order topildi: ID={order.order_id}, User={order.user_id}")

@@ -1,4 +1,3 @@
-# payment/urls.py - SHU HOLDA QOLADI
 from django.urls import path
 from .views import PaymePayView, PaymeWebhookView
 
