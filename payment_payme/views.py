@@ -98,12 +98,12 @@ class PaymeWebhookView(PaymeWebHookAPIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     
-    def successfully_payment(self, params, transaction):
+    def handle_successfully_payment(self, params, result, *args, **kwargs):
         """TO'LOV MUVAFFAQIYATLI"""
-        logger.info(f"[PAYME WEBHOOK] To'lov keldi: {transaction.transaction_id}")
+        logger.info(f"[PAYME WEBHOOK] To'lov keldi: {params}")
         
         try:
-            order_id = transaction.account.get('order_id')
+            order_id = params.get('account', {}).get('order_id')
             order = PaymentTransaction.objects.get(
                 order_id=order_id,
                 provider='payme'
@@ -119,19 +119,20 @@ class PaymeWebhookView(PaymeWebHookAPIView):
         
         # PAID qilish
         order.status = 'paid'
-        order.provider_invoice_id = str(transaction.transaction_id)
+        order.provider_invoice_id = str(result.get('transaction', ''))
         order.save(update_fields=['status', 'provider_invoice_id', 'updated_at'])
         logger.info(f"[PAYME] Order PAID: {order.order_id}")
         
         # Obuna aktivlashtirish
         self._activate_subscription(order.user, order.tariff)
+
     
-    def cancelled_payment(self, params, transaction):
+    def handle_cancelled_payment(self, params, result, *args, **kwargs):
         """TO'LOV BEKOR QILINDI"""
-        logger.info(f"[PAYME WEBHOOK] Bekor: {transaction.transaction_id}")
+        logger.info(f"[PAYME WEBHOOK] Bekor: {params}")
         
         try:
-            order_id = transaction.account.get('order_id')
+            order_id = params.get('account', {}).get('order_id')
             order = PaymentTransaction.objects.get(
                 order_id=order_id,
                 provider='payme'
@@ -141,7 +142,8 @@ class PaymeWebhookView(PaymeWebHookAPIView):
             logger.info(f"[PAYME] Order cancelled: {order.order_id}")
         except Exception as e:
             logger.error(f"[PAYME ERROR] {e}")
-    
+
+
     def _activate_subscription(self, user, tariff):
         """OBUNANI AKTIVLASHTIRISH"""
         now = timezone.now()
@@ -155,14 +157,12 @@ class PaymeWebhookView(PaymeWebHookAPIView):
         ).first()
         
         if active_sub:
-            # UZAYTIRISH
             old_expires = active_sub.expires_at
             new_expires = old_expires + timedelta(days=tariff.duration_days)
             active_sub.expires_at = new_expires
             active_sub.save(update_fields=['expires_at', 'updated_at'])
             logger.info(f"[SUBSCRIPTION] UZAYTIRILDI: +{tariff.duration_days} kun")
         else:
-            # YANGI OBUNA
             ClientTariff.objects.filter(user=user, status='active').update(status='expired')
             new_expires = now + timedelta(days=tariff.duration_days)
             ClientTariff.objects.create(
