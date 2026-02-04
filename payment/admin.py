@@ -1,11 +1,14 @@
 # ============================================
 # payment/admin.py - PROFESSIONAL ADMIN PANEL
+# WITH CHARTS & STATISTICS
 # ============================================
 from django.contrib import admin
 from django.utils.html import format_html
 from django.utils import timezone
 from django.db.models import Sum, Count
+from django.db.models.functions import TruncDate
 from datetime import timedelta
+import json
 from .models import PaymentTransaction
 
 
@@ -67,6 +70,9 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     )
     
     list_per_page = 30
+    
+    # Custom template for changelist
+    change_list_template = 'admin/payment/paymenttransaction/change_list.html'
     
     def user_display(self, obj):
         if obj.user:
@@ -181,6 +187,7 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         
         paid_payments = PaymentTransaction.objects.filter(status='paid')
         
+        # Statistika
         today_stats = paid_payments.filter(
             updated_at__gte=today_start
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
@@ -200,12 +207,36 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
         payme_stats = paid_payments.filter(
-            provider='payme', updated_at__gte=month_start
+            provider='payme'
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
         click_stats = paid_payments.filter(
-            provider='click', updated_at__gte=month_start
+            provider='click'
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
+        
+        # Oxirgi 7 kun uchun chart data
+        chart_data = []
+        chart_labels = []
+        for i in range(6, -1, -1):
+            day = today_start - timedelta(days=i)
+            day_end = day + timedelta(days=1)
+            day_total = paid_payments.filter(
+                updated_at__gte=day,
+                updated_at__lt=day_end
+            ).aggregate(total=Sum('amount'))['total'] or 0
+            
+            chart_data.append(int(day_total / 100))  # So'm ga o'girish
+            chart_labels.append(day.strftime('%d.%m'))
+        
+        # Provider chart data (Payme vs Click)
+        payme_total = int((payme_stats['total'] or 0) / 100)
+        click_total = int((click_stats['total'] or 0) / 100)
+        
+        # Status chart data
+        status_data = {}
+        for status in ['paid', 'pending', 'cancelled', 'failed']:
+            count = PaymentTransaction.objects.filter(status=status).count()
+            status_data[status] = count
         
         # Tiyin -> So'm (/ 100)
         def to_som(tiyin):
@@ -213,37 +244,62 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
                 return int(tiyin / 100)
             return 0
         
+        def format_money(amount):
+            if amount >= 1000000:
+                return f"{amount/1000000:.1f}M"
+            elif amount >= 1000:
+                return f"{amount/1000:.0f}K"
+            return str(amount)
+        
         extra_context = extra_context or {}
         extra_context['payment_stats'] = {
             'today': {
                 'total': to_som(today_stats['total']),
+                'total_formatted': format_money(to_som(today_stats['total'])),
                 'count': today_stats['count'] or 0,
             },
             'week': {
                 'total': to_som(week_stats['total']),
+                'total_formatted': format_money(to_som(week_stats['total'])),
                 'count': week_stats['count'] or 0,
             },
             'month': {
                 'total': to_som(month_stats['total']),
+                'total_formatted': format_money(to_som(month_stats['total'])),
                 'count': month_stats['count'] or 0,
             },
             'all': {
                 'total': to_som(all_stats['total']),
+                'total_formatted': format_money(to_som(all_stats['total'])),
                 'count': all_stats['count'] or 0,
             },
             'pending': {
                 'total': to_som(pending_stats['total']),
+                'total_formatted': format_money(to_som(pending_stats['total'])),
                 'count': pending_stats['count'] or 0,
             },
             'payme': {
-                'total': to_som(payme_stats['total']),
+                'total': payme_total,
+                'total_formatted': format_money(payme_total),
                 'count': payme_stats['count'] or 0,
             },
             'click': {
-                'total': to_som(click_stats['total']),
+                'total': click_total,
+                'total_formatted': format_money(click_total),
                 'count': click_stats['count'] or 0,
             },
         }
+        
+        # Chart data
+        extra_context['chart_data'] = json.dumps(chart_data)
+        extra_context['chart_labels'] = json.dumps(chart_labels)
+        extra_context['provider_data'] = json.dumps([payme_total, click_total])
+        extra_context['status_data'] = json.dumps([
+            status_data.get('paid', 0),
+            status_data.get('pending', 0),
+            status_data.get('cancelled', 0),
+            status_data.get('failed', 0),
+        ])
         
         return super().changelist_view(request, extra_context)
     
