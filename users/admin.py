@@ -20,7 +20,6 @@ class UserAdmin(BaseUserAdmin):
     """
     
     # Custom template
-    change_list_template = 'admin/users/user/change_list.html'
     
     # ==========================================
     # LIST DISPLAY
