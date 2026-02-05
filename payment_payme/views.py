@@ -92,61 +92,37 @@ class PaymePayView(APIView):
 class PaymeWebhookView(PaymeWebHookAPIView):
     """
     PAYME WEBHOOK
-    
-    POST /api/payme/webhook/
     """
     authentication_classes = []
     permission_classes = [AllowAny]
     
     def handle_successfully_payment(self, params, result, *args, **kwargs):
         """TO'LOV MUVAFFAQIYATLI"""
-        logger.info(f"[PAYME WEBHOOK] Params: {params}")
-        logger.info(f"[PAYME WEBHOOK] Result: {result}")
+        logger.info(f"[PAYME WEBHOOK] To'lov keldi: {params}")
         
         try:
-            order_id = None
-            
-            # PaymeTransactions dan account_id olish
-            from payme.models import PaymeTransactions
-            
-            # transaction_id orqali topish
-            trans_id = params.get('id') if isinstance(params, dict) else None
-            
-            if trans_id:
-                payme_trans = PaymeTransactions.objects.filter(transaction_id=trans_id).first()
-                if payme_trans:
-                    order_id = payme_trans.account_id
-                    logger.info(f"[PAYME] transaction_id={trans_id} -> order_id={order_id}")
-            
-            # Agar topilmasa, oxirgi performed transaction
-            if not order_id:
-                payme_trans = PaymeTransactions.objects.filter(state=2).order_by('-id').first()
-                if payme_trans:
-                    order_id = payme_trans.account_id
-                    logger.info(f"[PAYME] Oxirgi paid trans -> order_id={order_id}")
-            
-            if not order_id:
-                logger.error(f"[PAYME ERROR] Order ID topilmadi!")
-                return
-            
-            order = PaymentTransaction.objects.get(order_id=order_id, provider='payme')
+            order_id = params.get('account', {}).get('order_id')
+            order = PaymentTransaction.objects.get(
+                order_id=order_id,
+                provider='payme'
+            )
             logger.info(f"[PAYME] Order topildi: ID={order.order_id}, User={order.user_id}")
-            
-            if order.status == 'paid':
-                logger.warning(f"[PAYME] Allaqachon paid: {order.order_id}")
-                return
-            
-            order.status = 'paid'
-            order.provider_invoice_id = str(trans_id or '')
-            order.save(update_fields=['status', 'provider_invoice_id', 'updated_at'])
-            logger.info(f"[PAYME] Order PAID: {order.order_id}")
-            
-            self._activate_subscription(order.user, order.tariff)
-            
         except PaymentTransaction.DoesNotExist:
             logger.error(f"[PAYME ERROR] Order topilmadi: {order_id}")
-        except Exception as e:
-            logger.error(f"[PAYME ERROR] {e}")
+            return
+        
+        if order.status == 'paid':
+            logger.warning(f"[PAYME] Allaqachon paid: {order.order_id}")
+            return
+        
+        # PAID qilish
+        order.status = 'paid'
+        order.provider_invoice_id = str(result.get('transaction', ''))
+        order.save(update_fields=['status', 'provider_invoice_id', 'updated_at'])
+        logger.info(f"[PAYME] Order PAID: {order.order_id}")
+        
+        # Obuna aktivlashtirish
+        self._activate_subscription(order.user, order.tariff)
     
     def handle_cancelled_payment(self, params, result, *args, **kwargs):
         """TO'LOV BEKOR QILINDI"""
@@ -163,8 +139,7 @@ class PaymeWebhookView(PaymeWebHookAPIView):
             logger.info(f"[PAYME] Order cancelled: {order.order_id}")
         except Exception as e:
             logger.error(f"[PAYME ERROR] {e}")
-
-
+    
     def _activate_subscription(self, user, tariff):
         """OBUNANI AKTIVLASHTIRISH"""
         now = timezone.now()
