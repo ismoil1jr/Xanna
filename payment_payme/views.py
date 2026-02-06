@@ -157,7 +157,7 @@ class PaymeWebhookView(PaymeWebHookAPIView):
             logger.error(f"[PAYME ERROR] {e}")
     
     def _activate_subscription(self, user, tariff):
-        """OBUNANI AKTIVLASHTIRISH - DUBLIKAT HIMOYASI BILAN"""
+        """OBUNANI AKTIVLASHTIRISH"""
         from django.db import transaction
         
         now = timezone.now()
@@ -165,7 +165,6 @@ class PaymeWebhookView(PaymeWebHookAPIView):
         print(f"[SUBSCRIPTION] User={user.id}, Tariff={tariff.name}, Days={tariff.duration_days}")
         
         with transaction.atomic():
-            # Aktiv obuna bormi? (select_for_update bilan lock qilamiz)
             active_sub = ClientTariff.objects.select_for_update().filter(
                 user=user,
                 status='active',
@@ -177,22 +176,20 @@ class PaymeWebhookView(PaymeWebHookAPIView):
                 new_expires = active_sub.expires_at + timedelta(days=tariff.duration_days)
                 active_sub.expires_at = new_expires
                 active_sub.save(update_fields=['expires_at', 'updated_at'])
-                print(f"[SUBSCRIPTION] UZAYTIRILDI: yangi muddat {new_expires.date()}")
+                print(f"[SUBSCRIPTION] UZAYTIRILDI: +{tariff.duration_days} kun = {new_expires.date()}")
             else:
-                # Oxirgi 1 daqiqada yaratilgan obuna bormi? (dublikat himoyasi)
-                recent_sub = ClientTariff.objects.filter(
+                # Dublikat himoyasi
+                recent = ClientTariff.objects.filter(
                     user=user,
                     created_at__gte=now - timedelta(minutes=1)
-                ).first()
+                ).exists()
                 
-                if recent_sub:
-                    print(f"[SUBSCRIPTION] DUBLIKAT! Oxirgi 1 daqiqada yaratilgan: {recent_sub.id}")
+                if recent:
+                    print(f"[SUBSCRIPTION] DUBLIKAT - o'tkazib yuborildi")
                     return
                 
-                # Eski obunalarni expired qilish
-                ClientTariff.objects.filter(user=user, status='active').update(status='expired')
-                
                 # YANGI OBUNA
+                ClientTariff.objects.filter(user=user, status='active').update(status='expired')
                 new_expires = now + timedelta(days=tariff.duration_days)
                 ClientTariff.objects.create(
                     user=user,
@@ -200,5 +197,4 @@ class PaymeWebhookView(PaymeWebHookAPIView):
                     status='active',
                     expires_at=new_expires
                 )
-                print(f"[SUBSCRIPTION] YANGI OBUNA: {tariff.duration_days} kun, tugash: {new_expires.date()}")
-            
+                print(f"[SUBSCRIPTION] YANGI: {tariff.duration_days} kun, {new_expires.date()}")
