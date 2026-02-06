@@ -157,30 +157,48 @@ class PaymeWebhookView(PaymeWebHookAPIView):
             logger.error(f"[PAYME ERROR] {e}")
     
     def _activate_subscription(self, user, tariff):
-        """OBUNANI AKTIVLASHTIRISH"""
+        """OBUNANI AKTIVLASHTIRISH - DUBLIKAT HIMOYASI BILAN"""
+        from django.db import transaction
+        
         now = timezone.now()
         
-        logger.info(f"[SUBSCRIPTION] User={user.id}, Tariff={tariff.name}, Days={tariff.duration_days}")
+        print(f"[SUBSCRIPTION] User={user.id}, Tariff={tariff.name}, Days={tariff.duration_days}")
         
-        active_sub = ClientTariff.objects.filter(
-            user=user,
-            status='active',
-            expires_at__gt=now
-        ).first()
-        
-        if active_sub:
-            old_expires = active_sub.expires_at
-            new_expires = old_expires + timedelta(days=tariff.duration_days)
-            active_sub.expires_at = new_expires
-            active_sub.save(update_fields=['expires_at', 'updated_at'])
-            logger.info(f"[SUBSCRIPTION] UZAYTIRILDI: +{tariff.duration_days} kun")
-        else:
-            ClientTariff.objects.filter(user=user, status='active').update(status='expired')
-            new_expires = now + timedelta(days=tariff.duration_days)
-            ClientTariff.objects.create(
+        with transaction.atomic():
+            # Aktiv obuna bormi? (select_for_update bilan lock qilamiz)
+            active_sub = ClientTariff.objects.select_for_update().filter(
                 user=user,
-                tariff=tariff,
                 status='active',
-                expires_at=new_expires
-            )
-            logger.info(f"[SUBSCRIPTION] YANGI OBUNA: {tariff.duration_days} kun")
+                expires_at__gt=now
+            ).first()
+            
+            if active_sub:
+                # UZAYTIRISH
+                new_expires = active_sub.expires_at + timedelta(days=tariff.duration_days)
+                active_sub.expires_at = new_expires
+                active_sub.save(update_fields=['expires_at', 'updated_at'])
+                print(f"[SUBSCRIPTION] UZAYTIRILDI: yangi muddat {new_expires.date()}")
+            else:
+                # Oxirgi 1 daqiqada yaratilgan obuna bormi? (dublikat himoyasi)
+                recent_sub = ClientTariff.objects.filter(
+                    user=user,
+                    created_at__gte=now - timedelta(minutes=1)
+                ).first()
+                
+                if recent_sub:
+                    print(f"[SUBSCRIPTION] DUBLIKAT! Oxirgi 1 daqiqada yaratilgan: {recent_sub.id}")
+                    return
+                
+                # Eski obunalarni expired qilish
+                ClientTariff.objects.filter(user=user, status='active').update(status='expired')
+                
+                # YANGI OBUNA
+                new_expires = now + timedelta(days=tariff.duration_days)
+                ClientTariff.objects.create(
+                    user=user,
+                    tariff=tariff,
+                    status='active',
+                    expires_at=new_expires
+                )
+                print(f"[SUBSCRIPTION] YANGI OBUNA: {tariff.duration_days} kun, tugash: {new_expires.date()}")
+            
