@@ -1,25 +1,21 @@
 # ============================================
 # payment_click/views.py - CLICK TO'LOV TIZIMI
-# PAYME KABI MUKAMMAL ISHLAYDI
 # ============================================
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import IsAuthenticated
 from django.shortcuts import get_object_or_404, redirect
 from django.conf import settings
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from datetime import timedelta
-import logging
 
 from click_up import ClickUp
 from click_up.views import ClickWebhook
 
 from payment.models import PaymentTransaction
 from tariffs.models import Tariff, ClientTariff
-
-logger = logging.getLogger('payment_click')
 
 # Click instance
 click_up = ClickUp(
@@ -29,20 +25,14 @@ click_up = ClickUp(
 
 
 def is_mobile(request):
-    """Foydalanuvchi mobil qurilmadan kirganini aniqlash"""
     user_agent = request.META.get('HTTP_USER_AGENT', '').lower()
     mobile_keywords = ['android', 'iphone', 'ipad', 'mobile', 'phone']
     return any(kw in user_agent for kw in mobile_keywords)
 
 
-# ============================================
-# TO'LOV YARATISH VA CLICK'GA YO'NALTIRISH
-# ============================================
-
 class ClickPayView(APIView):
     """
     CLICK ORQALI TO'LOV
-    
     GET /api/click/pay/<tariff_id>/
     """
     permission_classes = [IsAuthenticated]
@@ -50,16 +40,16 @@ class ClickPayView(APIView):
     def get(self, request, tariff_id):
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
         
-        # ORDER YARATISH
+        # ORDER YARATISH (so'mda)
         order = PaymentTransaction.objects.create(
             user=request.user,
             tariff=tariff,
-            amount=int(tariff.price),  # So'mda saqlash
+            amount=int(tariff.price),  # So'mda
             provider='click',
             status='pending'
         )
         
-        print(f"[CLICK] Order: ID={order.order_id}, User={request.user.id}, Tariff={tariff.id}, Amount={order.amount} so'm")
+        print(f"[CLICK] Order: ID={order.order_id}, User={request.user.id}, Amount={order.amount} so'm")
         
         try:
             site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
@@ -81,54 +71,28 @@ class ClickPayView(APIView):
             order.status = 'failed'
             order.save(update_fields=['status'])
             
-            return Response({
-                'success': False,
-                'error': f"To'lov tizimida xatolik: {str(e)}"
-            }, status=500)
+            return Response({'success': False, 'error': str(e)}, status=500)
 
-
-# ============================================
-# CLICK WEBHOOK
-# ============================================
 
 @method_decorator(csrf_exempt, name='dispatch')
 class ClickWebhookAPIView(ClickWebhook):
     """
     CLICK WEBHOOK
-    
     POST /api/click/webhook/
     """
     
     def successfully_payment(self, params):
         """TO'LOV MUVAFFAQIYATLI"""
         print(f"[CLICK WEBHOOK] ========== TO'LOV KELDI ==========")
-        print(f"[CLICK WEBHOOK] Params: click_trans_id={params.click_trans_id}, merchant_trans_id={params.merchant_trans_id}")
+        print(f"[CLICK] click_trans_id: {params.click_trans_id}")
+        print(f"[CLICK] merchant_trans_id (order_id): {params.merchant_trans_id}")
+        print(f"[CLICK] amount: {params.amount}")
         
         try:
-            from click_up.models import ClickTransaction
-            
-            order_id = None
-            
-            # 1. ClickTransaction dan account_id olish
-            click_trans = ClickTransaction.objects.filter(
-                transaction_id=params.click_trans_id
-            ).first()
-            
-            if click_trans:
-                order_id = click_trans.account_id
-                print(f"[CLICK] ClickTransaction dan topildi: account_id={order_id}")
-            
-            # 2. merchant_trans_id dan olish (bu order_id bo'lishi kerak)
-            if not order_id and params.merchant_trans_id:
-                order_id = params.merchant_trans_id
-                print(f"[CLICK] merchant_trans_id dan: order_id={order_id}")
-            
-            if not order_id:
-                print(f"[CLICK ERROR] Order ID topilmadi!")
-                return
+            order_id = params.merchant_trans_id
             
             order = PaymentTransaction.objects.get(order_id=order_id, provider='click')
-            print(f"[CLICK] Order topildi: ID={order.order_id}, User={order.user_id}, Status={order.status}")
+            print(f"[CLICK] Order topildi: ID={order.order_id}, Status={order.status}")
             
             if order.status == 'paid':
                 print(f"[CLICK] Allaqachon paid!")
@@ -143,29 +107,22 @@ class ClickWebhookAPIView(ClickWebhook):
             print(f"[CLICK] Obuna aktivlashtirildi!")
             
         except PaymentTransaction.DoesNotExist:
-            print(f"[CLICK ERROR] PaymentTransaction topilmadi: order_id={order_id}")
+            print(f"[CLICK ERROR] Order topilmadi: {params.merchant_trans_id}")
         except Exception as e:
             print(f"[CLICK ERROR] {e}")
     
     def cancelled_payment(self, params):
         """TO'LOV BEKOR QILINDI"""
-        print(f"[CLICK WEBHOOK] To'lov bekor qilindi: {params.click_trans_id}")
+        print(f"[CLICK] To'lov bekor: {params.click_trans_id}")
         
         try:
-            from click_up.models import ClickTransaction
-            
-            click_trans = ClickTransaction.objects.filter(
-                transaction_id=params.click_trans_id
-            ).first()
-            
-            if click_trans:
-                order = PaymentTransaction.objects.get(
-                    order_id=click_trans.account_id,
-                    provider='click'
-                )
-                order.status = 'cancelled'
-                order.save(update_fields=['status', 'updated_at'])
-                print(f"[CLICK] Order cancelled: {order.order_id}")
+            order = PaymentTransaction.objects.get(
+                order_id=params.merchant_trans_id,
+                provider='click'
+            )
+            order.status = 'cancelled'
+            order.save(update_fields=['status', 'updated_at'])
+            print(f"[CLICK] Order cancelled: {order.order_id}")
         except Exception as e:
             print(f"[CLICK ERROR] {e}")
     
@@ -182,8 +139,7 @@ class ClickWebhookAPIView(ClickWebhook):
         ).first()
         
         if active_sub:
-            old_expires = active_sub.expires_at
-            new_expires = old_expires + timedelta(days=tariff.duration_days)
+            new_expires = active_sub.expires_at + timedelta(days=tariff.duration_days)
             active_sub.expires_at = new_expires
             active_sub.save(update_fields=['expires_at', 'updated_at'])
             print(f"[SUBSCRIPTION] UZAYTIRILDI: +{tariff.duration_days} kun")
