@@ -175,19 +175,9 @@ class PaymeWebhookView(PaymeWebHookAPIView):
                 # UZAYTIRISH
                 new_expires = active_sub.expires_at + timedelta(days=tariff.duration_days)
                 active_sub.expires_at = new_expires
-                active_sub.save(update_fields=['expires_at', 'updated_at'])
+                active_sub.save(update_fields=['expires_at'])  # updated_at olib tashlandi
                 print(f"[SUBSCRIPTION] UZAYTIRILDI: +{tariff.duration_days} kun = {new_expires.date()}")
             else:
-                # Dublikat himoyasi
-                recent = ClientTariff.objects.filter(
-                    user=user,
-                    created_at__gte=now - timedelta(minutes=1)
-                ).exists()
-                
-                if recent:
-                    print(f"[SUBSCRIPTION] DUBLIKAT - o'tkazib yuborildi")
-                    return
-                
                 # YANGI OBUNA
                 ClientTariff.objects.filter(user=user, status='active').update(status='expired')
                 new_expires = now + timedelta(days=tariff.duration_days)
