@@ -1,15 +1,16 @@
 # ============================================
-# payment_click/views.py - CLICK TO'LOV TIZIMI
+# payment_click/views.py - SODDA VERSIYA
 # ============================================
 from rest_framework.views import APIView
-from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from django.shortcuts import get_object_or_404, redirect
 from django.conf import settings
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
+from django.db import transaction
 from datetime import timedelta
+import logging
 
 from click_up import ClickUp
 from click_up.views import ClickWebhook
@@ -17,121 +18,147 @@ from click_up.views import ClickWebhook
 from payment.models import PaymentTransaction
 from tariffs.models import Tariff, ClientTariff
 
+# Logger
+logger = logging.getLogger('payment_click')
+
 # Click instance
 click_up = ClickUp(
     service_id=settings.CLICK_SERVICE_ID,
-    merchant_id=settings.CLICK_MERCHANT_ID
+    merchant_id=settings.CLICK_MERCHANT_ID,
+    secret_key=settings.CLICK_SECRET_KEY
 )
 
 
-def is_mobile(request):
-    user_agent = request.META.get('HTTP_USER_AGENT', '').lower()
-    mobile_keywords = ['android', 'iphone', 'ipad', 'mobile', 'phone']
-    return any(kw in user_agent for kw in mobile_keywords)
-
+# ============================================
+# CLICK PAY VIEW
+# ============================================
 
 class ClickPayView(APIView):
     """
     CLICK ORQALI TO'LOV
+    
     GET /api/click/pay/<tariff_id>/
     """
     permission_classes = [IsAuthenticated]
     
     def get(self, request, tariff_id):
+        user = request.user
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
         
-        # ORDER YARATISH (so'mda)
+        # Order yaratish
         order = PaymentTransaction.objects.create(
-            user=request.user,
+            user=user,
             tariff=tariff,
-            amount=int(tariff.price),  # So'mda
+            amount=int(tariff.price),
             provider='click',
             status='pending'
         )
         
-        print(f"[CLICK] Order: ID={order.order_id}, User={request.user.id}, Amount={order.amount} so'm")
+        logger.info(f"[CLICK] Order yaratildi: {order.order_id}, User: {user.phone_number}, Amount: {order.amount}")
         
         try:
+            # Return URL
             site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
-            return_url = f"{site_url}"
+            return_url = f"{site_url}/"
             
+            # Click payment URL
             payment_url = click_up.initializer.generate_pay_link(
                 id=order.order_id,
                 amount=int(tariff.price),
                 return_url=return_url
             )
             
-            device = "📱 Mobil" if is_mobile(request) else "💻 Kompyuter"
-            print(f"[CLICK] {device} - Redirect: {payment_url}")
+            logger.info(f"[CLICK] Redirect: {payment_url}")
             
+            # Redirect to Click
             return redirect(payment_url)
             
         except Exception as e:
-            print(f"[CLICK ERROR] {e}")
+            logger.error(f"[CLICK ERROR] {e}")
             order.status = 'failed'
-            order.save(update_fields=['status'])
+            order.save()
             
+            from rest_framework.response import Response
             return Response({'success': False, 'error': str(e)}, status=500)
 
+
+# ============================================
+# CLICK WEBHOOK
+# ============================================
 
 @method_decorator(csrf_exempt, name='dispatch')
 class ClickWebhookAPIView(ClickWebhook):
     """
     CLICK WEBHOOK
+    
     POST /api/click/webhook/
     """
     
     def successfully_payment(self, params):
         """TO'LOV MUVAFFAQIYATLI"""
-        print(f"[CLICK WEBHOOK] ========== TO'LOV KELDI ==========")
-        print(f"[CLICK] click_trans_id: {params.click_trans_id}")
-        print(f"[CLICK] merchant_trans_id (order_id): {params.merchant_trans_id}")
-        print(f"[CLICK] amount: {params.amount}")
+        logger.info(f"[CLICK] ========== TO'LOV KELDI ==========")
+        logger.info(f"[CLICK] click_trans_id: {params.click_trans_id}")
+        logger.info(f"[CLICK] order_id: {params.merchant_trans_id}")
+        logger.info(f"[CLICK] amount: {params.amount}")
         
         try:
-            order_id = params.merchant_trans_id
+            # Order topish
+            order = PaymentTransaction.objects.select_related('user', 'tariff').get(
+                order_id=params.merchant_trans_id,
+                provider='click'
+            )
             
-            order = PaymentTransaction.objects.get(order_id=order_id, provider='click')
-            print(f"[CLICK] Order topildi: ID={order.order_id}, Status={order.status}")
+            logger.info(f"[CLICK] Order topildi: {order.order_id}, Status: {order.status}")
             
+            # Allaqachon paid?
             if order.status == 'paid':
-                print(f"[CLICK] Allaqachon paid!")
+                logger.warning(f"[CLICK] Allaqachon paid!")
                 return
             
-            order.status = 'paid'
-            order.provider_invoice_id = str(params.click_trans_id)
-            order.save(update_fields=['status', 'provider_invoice_id', 'updated_at'])
-            print(f"[CLICK] Order PAID bo'ldi!")
-            
-            self._activate_subscription(order.user, order.tariff)
-            print(f"[CLICK] Obuna aktivlashtirildi!")
+            # Atomic transaction
+            with transaction.atomic():
+                # Order = paid
+                order.status = 'paid'
+                order.provider_invoice_id = str(params.click_trans_id)
+                order.save()
+                
+                logger.info(f"[CLICK] ✅ Order PAID!")
+                
+                # Obuna aktivlashtirish
+                self._activate_subscription(order.user, order.tariff)
+                
+                logger.info(f"[CLICK] ✅ OBUNA AKTIV!")
             
         except PaymentTransaction.DoesNotExist:
-            print(f"[CLICK ERROR] Order topilmadi: {params.merchant_trans_id}")
+            logger.error(f"[CLICK] Order topilmadi: {params.merchant_trans_id}")
         except Exception as e:
-            print(f"[CLICK ERROR] {e}")
+            logger.error(f"[CLICK ERROR] {e}", exc_info=True)
     
     def cancelled_payment(self, params):
         """TO'LOV BEKOR QILINDI"""
-        print(f"[CLICK] To'lov bekor: {params.click_trans_id}")
+        logger.warning(f"[CLICK] To'lov bekor: {params.click_trans_id}")
         
         try:
             order = PaymentTransaction.objects.get(
                 order_id=params.merchant_trans_id,
                 provider='click'
             )
-            order.status = 'cancelled'
-            order.save(update_fields=['status', 'updated_at'])
-            print(f"[CLICK] Order cancelled: {order.order_id}")
+            
+            if order.status == 'pending':
+                order.status = 'cancelled'
+                order.save()
+                logger.info(f"[CLICK] Order cancelled: {order.order_id}")
+                
         except Exception as e:
-            print(f"[CLICK ERROR] {e}")
+            logger.error(f"[CLICK ERROR] {e}")
     
     def _activate_subscription(self, user, tariff):
-        """OBUNANI AKTIVLASHTIRISH"""
+        """OBUNANI AKTIVLASHTIRISH / UZAYTIRISH"""
         now = timezone.now()
         
-        print(f"[SUBSCRIPTION] User={user.id}, Tariff={tariff.name}, Days={tariff.duration_days}")
+        logger.info(f"[SUBSCRIPTION] User: {user.phone_number}, Tariff: {tariff.name}, Days: {tariff.duration_days}")
         
+        # Aktiv obuna bormi?
         active_sub = ClientTariff.objects.filter(
             user=user,
             status='active',
@@ -139,12 +166,18 @@ class ClickWebhookAPIView(ClickWebhook):
         ).first()
         
         if active_sub:
+            # UZAYTIRISH
             new_expires = active_sub.expires_at + timedelta(days=tariff.duration_days)
             active_sub.expires_at = new_expires
-            active_sub.save(update_fields=['expires_at', 'updated_at'])
-            print(f"[SUBSCRIPTION] UZAYTIRILDI: +{tariff.duration_days} kun")
+            active_sub.save()
+            
+            logger.info(f"[SUBSCRIPTION] ✅ UZAYTIRILDI: +{tariff.duration_days} kun → {new_expires}")
         else:
+            # YANGI OBUNA
+            # Eski obunalarni expire qilish
             ClientTariff.objects.filter(user=user, status='active').update(status='expired')
+            
+            # Yangi obuna yaratish
             new_expires = now + timedelta(days=tariff.duration_days)
             ClientTariff.objects.create(
                 user=user,
@@ -152,4 +185,5 @@ class ClickWebhookAPIView(ClickWebhook):
                 status='active',
                 expires_at=new_expires
             )
-            print(f"[SUBSCRIPTION] YANGI OBUNA: {tariff.duration_days} kun")
+            
+            logger.info(f"[SUBSCRIPTION] ✅ YANGI OBUNA: {tariff.duration_days} kun → {new_expires}")

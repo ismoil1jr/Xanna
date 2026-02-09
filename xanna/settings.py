@@ -80,11 +80,15 @@ INSTALLED_APPS = [
 SITE_URL = "https://xannaofficial.uz"  # Productionda o'zgartiring
 
 # GROQ API (BEPUL!)
+
+# GROQ API
 GROQ_API_KEY = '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'
 
-# Model (opsional, default: llama-3.3-70b-versatile)
-GROQ_MODEL = 'llama-3.3-70b-versatile'
+# VISION MODEL (Rasm uchun)
+GROQ_VISION_MODEL = 'llama-3.2-90b-vision-preview'  # ← MUHIM!
 
+# TEXT MODEL (Oddiy chat uchun)
+GROQ_TEXT_MODEL = 'llama-3.3-70b-versatile'
 # Boshqa modellar:
 # 'llama-3.3-70b-versatile'  - Eng yaxshi (tavsiya etiladi)
 # 'llama-3.1-70b-versatile'  - Tez va yaxshi
@@ -117,16 +121,19 @@ PAYTECH_LICENSE_API_KEY = "phDeSOpsyeiHc6u99K8pIbQ93yNpW1RVdjtY"
 PAYME_ONE_TIME_PAYMENT = True
 
 
+
 # ============================================
-# CLICK SOZLAMALARI
+# CLICK SOZLAMALARI (PRODUCTION KEYS)
 # ============================================
-CLICK_SERVICE_ID = "your-service-id"      # Click'dan oling
-CLICK_MERCHANT_ID = "your-merchant-id"    # Click'dan oling  
-CLICK_SECRET_KEY = "your-secret-key"      # Click'dan oling
+CLICK_SERVICE_ID = "93691"           # ✅ Click'dan kelgan
+CLICK_MERCHANT_ID = "55114"          # ✅ Click'dan kelgan
+CLICK_SECRET_KEY = "Ydb2132vCtm"     # ✅ Click'dan kelgan
+CLICK_MERCHANT_USER_ID = "75860"     # ✅ Click'dan kelgan
+
+# Django Click Up package uchun
 CLICK_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
 CLICK_AMOUNT_FIELD = "amount"
 CLICK_DISABLE_ADMIN = False
-
 
 
 

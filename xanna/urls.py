@@ -1,49 +1,49 @@
-"""
-URL configuration for xanna project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/6.0/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
-
+# ============================================
+# xanna/urls.py - TO'G'RILANGAN
+# ============================================
 from django.contrib import admin
-from django.urls import path,include
-from payment_click.views import ClickWebhookAPIView
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
-
-
-
-urlpatterns = [
-    path("admin/", admin.site.urls),
-    path("", include("users.router")),
-    path("shop/", include("shop.urls")),
-    path('api/click/', include('payment_click.urls')),
-    path('api/payme/', include('payment_payme.urls')),
-    path("tariffs/", include("tariffs.router")),
-    path('login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
-    path('token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
-    path("api/ai/", include("ai.urls")),
-    path('accounts/', include('allauth.urls')),
-
-]
-
-
+from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+urlpatterns = [
+    # ==========================================
+    # ADMIN
+    # ==========================================
+    path("admin/", admin.site.urls),
+    
+    # ==========================================
+    # AUTH (JWT)
+    # ==========================================
+    path('api/login/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
+    path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    
+    # OAuth (Google)
+    path('accounts/', include('allauth.urls')),
+    
+    # ==========================================
+    # MAIN APPS
+    # ==========================================
+    path("", include("users.router")),        # /api/home/, /api/register/, /api/me/
+    path("api/ai/", include("ai.urls")),          # /api/ai/categories/, /api/ai/quick-chat/
+    path("api/tariffs/", include("tariffs.router")),  # /api/tariffs/
+    
+    # ==========================================
+    # PAYMENT
+    # ==========================================
+    path('api/click/', include('payment_click.urls')),
+    path('api/payme/', include('payment_payme.urls')),
+    
+    # ==========================================
+    # OTHER
+    # ==========================================
+    path("api/shop/", include("shop.urls")),
+]
+
+# ==========================================
+# STATIC & MEDIA
+# ==========================================
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
-
-
-
-

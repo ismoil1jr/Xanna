@@ -7,25 +7,16 @@ from django.conf import settings
 
 
 class AIService:
-    """
-    GROQ AI bilan ishlash
+    """GROQ AI SERVICE"""
     
-    Imkoniyatlar:
-    - Matnli xabar yuborish
-    - Rasm bilan xabar yuborish (Vision model)
-    - Conversation history bilan ishlash
+    # ✅ VISION MODEL (Rasm uchun)
+    VISION_MODEL = getattr(settings, 'GROQ_VISION_MODEL', 'llama-3.2-90b-vision-preview')
     
-    Models:
-    - llama-3.3-70b-versatile: Oddiy chat uchun
-    - llama-3.2-90b-vision-preview: Rasm tahlili uchun
-    """
-    
-    # Model nomlari
-    TEXT_MODEL = 'llama-3.3-70b-versatile'
-    VISION_MODEL = 'llama-3.2-90b-vision-preview'
+    # ✅ TEXT MODEL (Oddiy chat)
+    TEXT_MODEL = getattr(settings, 'GROQ_TEXT_MODEL', 'llama-3.3-70b-versatile')
     
     def __init__(self):
-        """GROQ client yaratish"""
+        """GROQ client"""
         api_key = getattr(settings, 'GROQ_API_KEY', None)
         
         if not api_key:
@@ -41,34 +32,11 @@ class AIService:
         user_info: dict = None,
         images: list = None
     ) -> str:
-        """
-        AI dan javob olish
-        
-        Args:
-            message: User xabari
-            system_prompt: Admin bergan buyruq (category.system_prompt)
-            conversation_history: Oldingi xabarlar [Message objects]
-            user_info: Foydalanuvchi ma'lumotlari {
-                'full_name': str,
-                'age': int,
-                'birth_date': str,
-                'gender': str,
-                'language': str
-            }
-            images: Rasm fayllar ro'yxati [InMemoryUploadedFile]
-        
-        Returns:
-            str: AI javobi
-        
-        Raises:
-            Exception: API xatolik bo'lsa
-        """
+        """AI dan javob olish"""
         try:
             messages = []
             
-            # ========================================
-            # 1. SYSTEM PROMPT (Admin buyrug'i + User info)
-            # ========================================
+            # System prompt
             system_content = self._build_system_prompt(
                 system_prompt=system_prompt,
                 user_info=user_info
@@ -79,9 +47,7 @@ class AIService:
                 "content": system_content
             })
             
-            # ========================================
-            # 2. CONVERSATION HISTORY (Oldingi xabarlar)
-            # ========================================
+            # Conversation history
             if conversation_history:
                 for msg in conversation_history:
                     messages.append({
@@ -89,15 +55,13 @@ class AIService:
                         "content": msg.content
                     })
             
-            # ========================================
-            # 3. CURRENT MESSAGE (Joriy xabar)
-            # ========================================
+            # Current message
             if images:
-                # Rasm bilan xabar
+                # ✅ VISION MODEL ishlatish
                 current_message = self._build_vision_message(message, images)
                 model = self.VISION_MODEL
             else:
-                # Oddiy matnli xabar
+                # ✅ TEXT MODEL ishlatish
                 current_message = {
                     "role": "user",
                     "content": message
@@ -106,9 +70,7 @@ class AIService:
             
             messages.append(current_message)
             
-            # ========================================
-            # 4. API CALL
-            # ========================================
+            # ✅ API CALL
             response = self.client.chat.completions.create(
                 model=model,
                 messages=messages,
@@ -126,35 +88,47 @@ class AIService:
         system_prompt: str = None,
         user_info: dict = None
     ) -> str:
-        """
-        System prompt yaratish
+        """System prompt yaratish"""
         
-        Admin buyrug'i + user ma'lumotlari = to'liq prompt
+        # ========================================
+        # 1. ASOSIY BUYRUQ (Admin bergan)
+        # ========================================
+        content = "=" * 60
+        content += "\n🤖 SIZ KIMLIGINGIZ VA VAZIFANGIZ:"
+        content += "\n" + "=" * 60
+        content += "\n\n"
         
-        Args:
-            system_prompt: Admin bergan buyruq
-            user_info: User ma'lumotlari dict
-        """
-        # Default prompt
-        content = system_prompt or "Siz foydali AI yordamchisiz."
+        if system_prompt:
+            content += system_prompt
+        else:
+            content += "Siz foydali AI yordamchisiz. Foydalanuvchiga professional yordam bering."
         
-        # User ma'lumotlarini qo'shish
+        content += "\n\n" + "=" * 60
+        content += "\n\n"
+        
+        # ========================================
+        # 2. USER MA'LUMOTLARI
+        # ========================================
         if user_info:
-            content += "\n\n" + "=" * 40
-            content += "\n👤 FOYDALANUVCHI HAQIDA MA'LUMOT:"
-            content += "\n" + "=" * 40
+            content += "=" * 60
+            content += "\n👤 FOYDALANUVCHI HAQIDA:"
+            content += "\n" + "=" * 60
+            content += "\n"
             
             if user_info.get('full_name'):
-                content += f"\n• Ismi: {user_info['full_name']}"
+                content += f"\n• To'liq ismi: {user_info['full_name']}"
+            
+            if user_info.get('first_name'):
+                content += f"\n• Chaqiriladigan ism: {user_info['first_name']}"
             
             if user_info.get('age'):
                 content += f"\n• Yoshi: {user_info['age']} yoshda"
             
             if user_info.get('birth_date'):
-                content += f"\n• Tug'ilgan kuni: {user_info['birth_date']}"
+                content += f"\n• Tug'ilgan kun: {user_info['birth_date']}"
             
             if user_info.get('gender'):
-                gender_display = "Erkak" if user_info['gender'] == 'male' else "Ayol"
+                gender_display = "Erkak" if user_info['gender'] == 'male' else "Ayol" if user_info['gender'] == 'female' else "Noma'lum"
                 content += f"\n• Jinsi: {gender_display}"
             
             if user_info.get('language'):
@@ -162,23 +136,56 @@ class AIService:
                 lang_display = lang_map.get(user_info['language'], user_info['language'])
                 content += f"\n• Tili: {lang_display}"
             
-            content += "\n" + "=" * 40
-            content += "\n\n📌 ESLATMA: Agar foydalanuvchi o'zi haqida so'rasa (ismi, yoshi, tug'ilgan kuni, jinsi), yuqoridagi ma'lumotlardan foydalaning."
+            content += "\n" + "=" * 60
+            content += "\n\n"
         
-        # Til bo'yicha ko'rsatma
+        # ========================================
+        # 3. QAT'IY KO'RSATMALAR
+        # ========================================
+        content += "=" * 60
+        content += "\n🔴 MAJBURIY QOIDALAR (100% AMAL QILISH SHART!):"
+        content += "\n" + "=" * 60
+        content += "\n"
+        
+        # Til
         if user_info and user_info.get('language'):
             lang = user_info['language']
             if lang == 'uz':
-                content += "\n\n🌐 TIL: Foydalanuvchi bilan O'ZBEK tilida muloqot qiling."
+                content += "\n1. ⚠️ FAQAT O'ZBEK TILIDA JAVOB BERING!"
+                content += "\n   - Hech qanday rus yoki ingliz tili ishlatmang"
+                content += "\n   - Barcha javoblar O'zbek tilida bo'lishi SHART"
             elif lang == 'ru':
-                content += "\n\n🌐 ЯЗЫК: Общайтесь с пользователем на РУССКОМ языке."
+                content += "\n1. ⚠️ ТОЛЬКО НА РУССКОМ ЯЗЫКЕ!"
+                content += "\n   - Не используйте узбекский или английский"
+                content += "\n   - Все ответы ДОЛЖНЫ быть на русском"
             elif lang == 'en':
-                content += "\n\n🌐 LANGUAGE: Communicate with the user in ENGLISH."
+                content += "\n1. ⚠️ ONLY IN ENGLISH!"
+                content += "\n   - Do not use Uzbek or Russian"
+                content += "\n   - All responses MUST be in English"
         
-        # Qat'iy buyruq
-        content += "\n\n🔴 MUHIM: Yuqoridagi barcha ko'rsatmalarga 100% amal qiling!"
+        # Ism ishlatish
+        if user_info and user_info.get('first_name'):
+            content += f"\n\n2. ⚠️ FOYDALANUVCHINI '{user_info['first_name']}' DEB CHAQIRING!"
+            content += "\n   - 'Siz' o'rniga ismini ishlating"
+            content += f"\n   - Masalan: '{user_info['first_name']}, bugun...' deb boshlang"
+        
+        # Rol bo'yicha
+        content += "\n\n3. ⚠️ O'Z ROLIMGIZNI UNUTMANG!"
+        content += "\n   - Yuqorida berilgan vazifani 100% bajaring"
+        content += "\n   - O'z rolimdan chiqmang"
+        content += "\n   - Professional va aniq bo'ling"
+        
+        content += "\n\n4. ⚠️ USER MA'LUMOTLARINI ESLANG!"
+        content += "\n   - Agar user o'zi haqida so'rasa, yuqoridagi ma'lumotlardan foydalaning"
+        content += "\n   - User yoshi, jinsi, ismi haqida ma'lumot berilgan"
+        
+        content += "\n\n" + "=" * 60
+        content += "\n\n🚨 ESLATMA: Yuqoridagi BARCHA qoidalarga 100% AMAL QILING!"
+        content += "\nAgar biror qoidani buzsangiz, bu KATTA XATO hisoblanadi!"
+        content += "\n" + "=" * 60
         
         return content
+
     
     def _build_vision_message(self, message: str, images: list) -> dict:
         """

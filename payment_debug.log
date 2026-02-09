@@ -26,3 +26,4 @@ INFO 2026-01-21 08:35:42,666 views [CLICK] Payment URL: https://my.click.uz/serv
 INFO 2026-01-21 20:08:03,182 views [CLICK] Order: ID=79, User=12, Tariff=7
 INFO 2026-01-21 20:08:03,183 views [CLICK] Payment URL: https://my.click.uz/services/pay?service_id=your-service-id&merchant_id=your-merchant-id&amount=47000&transaction_param=79&return_url=https://xanna.uz/payment/success/
 INFO 2026-01-25 10:17:08,944 views [CLICK] Order yaratildi: ID=80, User=13, Tariff=7
+INFO 2026-02-09 17:11:03,472 views [CLICK PAY] Order yaratildi: ID=1, User=+998998011026, Amount=470 so'm

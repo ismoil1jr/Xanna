@@ -1,38 +1,45 @@
 # ============================================
-# ai/urls.py - API ENDPOINTS
+# ai/urls.py - TO'LIQ YANGILANGAN
 # ============================================
 from django.urls import path
 from .views import (
-    HomeView,
+    # Kategoriyalar
     CategoryListView,
+    
+    # Chat
     ChatView,
+    QuickChatView,
+    
+    # Motivatsiya
+    RefreshMotivationView,
+    
+    # User Story (YANGI!)
+    UserStoryView,
+    UserStoryHistoryView,
 )
 
 app_name = 'ai'
 
 urlpatterns = [
     # ==========================================
-    # HOME
+    # KATEGORIYALAR
     # ==========================================
-    # GET /api/ai/home/ - Bosh sahifa
-    path('home/', HomeView.as_view(), name='home'),
-    
-    # ==========================================
-    # CATEGORIES
-    # ==========================================
-    # GET /api/ai/categories/ - Kategoriyalar ro'yxati
     path('categories/', CategoryListView.as_view(), name='categories'),
     
     # ==========================================
     # CHAT
     # ==========================================
-    # GET    /api/ai/chat/{id}/ - Yangi conversation yaratish
-    # POST   /api/ai/chat/{id}/ - Xabar yuborish
-    # DELETE /api/ai/chat/{id}/ - Chat tugatish (ixtiyoriy)
     path('chat/<int:category_id>/', ChatView.as_view(), name='chat'),
+    path('quick-chat/<int:category_id>/', QuickChatView.as_view(), name='quick-chat'),
     
     # ==========================================
-    # ⚠️ HISTORY YO'Q - User uchun
-    # Barcha chatlar faqat ADMIN PANEL da ko'rinadi
+    # MOTIVATSIYA
     # ==========================================
+    path('refresh-motivation/', RefreshMotivationView.as_view(), name='refresh-motivation'),
+    
+    # ==========================================
+    # USER STORY (YANGI!)
+    # ==========================================
+    path('story/', UserStoryView.as_view(), name='story'),
+    path('story/history/', UserStoryHistoryView.as_view(), name='story-history'),
 ]

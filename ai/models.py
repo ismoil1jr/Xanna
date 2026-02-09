@@ -3,6 +3,8 @@
 # ============================================
 from django.db import models
 from django.conf import settings
+from django.utils import timezone
+from datetime import timedelta
 
 
 class Category(models.Model):
@@ -218,3 +220,149 @@ class MessageImage(models.Model):
 
     def __str__(self):
         return f"Rasm #{self.id} - Xabar #{self.message.id}"
+    
+
+# ============================================
+# ai/models.py - DailyMotivation (TO'G'RILANGAN)
+# ============================================
+
+class DailyMotivation(models.Model):
+    """
+    Har kuni/5 soatda yangi motivatsiya
+    
+    User uchun shaxsiy motivatsion matn.
+    AI har 5 soatda yangi matn generatsiya qiladi.
+    """
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='daily_motivation',
+        verbose_name="Foydalanuvchi"
+    )
+    
+    text = models.TextField(
+        verbose_name="Motivatsiya matni",
+        help_text="AI tomonidan generatsiya qilingan"
+    )
+    
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Yaratilgan"
+    )
+    
+    expires_at = models.DateTimeField(
+        verbose_name="Tugash vaqti",
+        help_text="5 soatdan keyin yangilanadi",
+        blank=True,  # ← QO'SHILDI
+        null=True     # ← QO'SHILDI
+    )
+    
+    class Meta:
+        verbose_name = "Kunlik Motivatsiya"
+        verbose_name_plural = "Kunlik Motivatsiyalar"
+        ordering = ['-created_at']
+    
+    def __str__(self):
+        return f"{self.user.get_full_name()} - {self.created_at.strftime('%d.%m.%Y %H:%M')}"
+    
+    def is_expired(self):
+        """
+        Motivatsiya eskirganmi?
+        
+        ✅ TO'G'RILANGAN: None check qo'shildi
+        """
+        if not self.expires_at:  # ← MUHIM!
+            return True
+        
+        return timezone.now() >= self.expires_at
+    
+    def save(self, *args, **kwargs):
+        """
+        Yangi saqlanayotganda expires_at ni set qilish
+        
+        ✅ TO'G'RILANGAN: None check qo'shildi
+        """
+        if not self.expires_at:  # ← MUHIM!
+            self.expires_at = timezone.now() + timedelta(hours=5)
+        
+        super().save(*args, **kwargs)
+
+
+
+
+
+class UserStory(models.Model):
+    """
+    Kunlik User Story (Rasm + AI Tavsiya)
+    
+    User har kuni 1 ta rasm yuklaydi.
+    AI rasm haqida shaxsiy tavsiya beradi.
+    24 soatdan keyin o'chadi.
+    """
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='stories',
+        verbose_name="Foydalanuvchi"
+    )
+    
+    image = models.ImageField(
+        upload_to='user_stories/%Y/%m/%d/',
+        verbose_name="Rasm",
+        help_text="User yuklagan kunlik rasm"
+    )
+    
+    ai_response = models.TextField(
+        verbose_name="AI Tavsiyasi",
+        help_text="AI tomonidan generatsiya qilingan tavsiya",
+        blank=True
+    )
+    
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name="Faol",
+        help_text="24 soat ichida faol"
+    )
+    
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Yaratilgan"
+    )
+    
+    expires_at = models.DateTimeField(
+        verbose_name="Tugash vaqti",
+        help_text="24 soatdan keyin"
+    )
+    
+    class Meta:
+        verbose_name = "Kunlik Story"
+        verbose_name_plural = "Kunlik Storylar"
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['user', '-created_at']),
+            models.Index(fields=['user', 'is_active']),
+        ]
+    
+    def __str__(self):
+        return f"{self.user.get_full_name()} - {self.created_at.strftime('%d.%m.%Y')}"
+    
+    def is_expired(self):
+        """24 soat o'tdimi?"""
+        return timezone.now() >= self.expires_at
+    
+    def save(self, *args, **kwargs):
+        """Yangi yaratilganda expires_at ni set qilish"""
+        if not self.expires_at:
+            self.expires_at = timezone.now() + timedelta(hours=24)
+        super().save(*args, **kwargs)
+    
+    def deactivate_if_expired(self):
+        """Agar vaqt o'tgan bo'lsa deactivate qilish"""
+        if self.is_expired() and self.is_active:
+            self.is_active = False
+            self.save(update_fields=['is_active'])
+            return True
+        return False
+    
+
+    

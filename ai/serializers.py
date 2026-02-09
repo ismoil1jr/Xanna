@@ -2,8 +2,9 @@
 # ai/serializers.py - CHAT SERIALIZERS
 # ============================================
 from rest_framework import serializers
-from .models import Category, Conversation, Message, MessageImage
-
+from .models import Category, Conversation, Message, MessageImage, UserStory
+from django.utils import timezone
+from datetime import timedelta
 
 class CategorySerializer(serializers.ModelSerializer):
     """
@@ -159,3 +160,111 @@ class SendMessageSerializer(serializers.Serializer):
         
         attrs['message'] = message
         return attrs
+    
+
+
+# ============================================
+# ai/serializers.py - UserStory Serializer
+# ============================================
+from rest_framework import serializers
+from .models import UserStory
+
+
+class UserStorySerializer(serializers.ModelSerializer):
+    """Kunlik Story"""
+    
+    time_remaining_hours = serializers.SerializerMethodField()
+    is_expired = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = UserStory
+        fields = (
+            'id',
+            'image',
+            'ai_response',
+            'is_active',
+            'created_at',
+            'expires_at',
+            'time_remaining_hours',
+            'is_expired'
+        )
+        read_only_fields = ('ai_response', 'expires_at')
+    
+    def get_time_remaining_hours(self, obj):
+        """Qolgan soatlar"""
+        if obj.is_expired():
+            return 0
+        
+        remaining = obj.expires_at - timezone.now()
+        hours = remaining.total_seconds() / 3600
+        return round(hours, 1)
+    
+    def get_is_expired(self, obj):
+        """Vaqt o'tganmi?"""
+        return obj.is_expired()
+
+
+class UserStoryCreateSerializer(serializers.ModelSerializer):
+    """Story yaratish"""
+    
+    class Meta:
+        model = UserStory
+        fields = ('image',)
+    
+    def validate_image(self, value):
+        """Rasm validatsiya"""
+        # Hajm (max 10MB)
+        if value.size > 10 * 1024 * 1024:
+            raise serializers.ValidationError(
+                "Rasm hajmi 10MB dan oshmasligi kerak"
+            )
+        
+        # Format
+        allowed_types = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp']
+        if value.content_type not in allowed_types:
+            raise serializers.ValidationError(
+                "Faqat JPG, PNG, WEBP formatlar qabul qilinadi"
+            )
+        
+        return value
+    
+    def validate(self, attrs):
+        """Kunlik limit tekshirish"""
+        user = self.context['request'].user
+        
+        # Bugun allaqachon yuklangan story bormi?
+        today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        
+        existing_story = UserStory.objects.filter(
+            user=user,
+            created_at__gte=today_start
+        ).first()
+        
+        if existing_story:
+            raise serializers.ValidationError(
+                "Siz bugun allaqachon rasm yuklagansiz. "
+                "Yana rasm yuklash uchun ertaga kuting."
+            )
+        
+        return attrs
+
+
+class UserStoryHistorySerializer(serializers.ModelSerializer):
+    """Story History (barcha rasmlar)"""
+    
+    days_ago = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = UserStory
+        fields = (
+            'id',
+            'image',
+            'ai_response',
+            'created_at',
+            'days_ago'
+        )
+    
+    def get_days_ago(self, obj):
+        """Necha kun oldin?"""
+        delta = timezone.now() - obj.created_at
+        return delta.days
