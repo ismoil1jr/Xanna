@@ -425,7 +425,7 @@ class HomeAPIView(APIView):
                     ],
                     
                     # ✅ TO'G'RI URL - Provider tanlash sahifasiga
-                    "purchase_url": f"/tariffs/{t.id}/purchase/"
+                    "purchase_url": f"/api/tariffs/{t.id}/purchase/"
                 })
             
             return Response({

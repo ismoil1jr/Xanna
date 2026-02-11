@@ -54,7 +54,7 @@ class TariffPurchaseView(APIView):
             # ✅ Tarif (Minimal ma'lumot)
             "tariff": {
                 "id": tariff.id,
-                "name": tariff.name_uz,
+                "name": tariff.name,
                 "price": int(tariff.price),
                 "duration_days": tariff.duration_days
             },

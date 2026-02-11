@@ -47,7 +47,7 @@ class TariffListSerializer(serializers.ModelSerializer):
     
     def get_purchase_url(self, obj):
         """Sotib olish sahifasiga URL"""
-        return f"/tariffs/{obj.id}/purchase/"
+        return f"/api/tariffs/{obj.id}/purchase/"
 
 
 class MySubscriptionSerializer(serializers.ModelSerializer):
