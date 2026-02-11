@@ -4,7 +4,7 @@
 from django.urls import path
 from .views import (
     TariffListAPIView,
-    TariffPurchaseAPIView,
+    TariffPurchaseView,
     MySubscriptionView,
 )
 
@@ -17,7 +17,7 @@ urlpatterns = [
     
     # Sotib olish sahifasi
     # GET /tariffs/<id>/purchase/
-    path('<int:tariff_id>/purchase/', TariffPurchaseAPIView.as_view(), name='tariff-purchase'),
+    path('<int:tariff_id>/purchase/', TariffPurchaseView.as_view(), name='tariff-purchase'),
     
     # Mening obunalarim
     # GET /tariffs/my-subscription/
