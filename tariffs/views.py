@@ -12,11 +12,7 @@ from .utils import get_active_subscription
 
 
 class TariffListAPIView(APIView):
-    """
-    TARIFLAR RO'YXATI
-    
-    GET /tariffs/list/
-    """
+    """TARIFLAR RO'YXATI"""
     permission_classes = [IsAuthenticated]
     
     def get(self, request):
@@ -38,11 +34,7 @@ class TariffListAPIView(APIView):
 
 
 class TariffPurchaseView(APIView):
-    """
-    PROVIDER TANLASH SAHIFASI
-    
-    GET /tariffs/{id}/purchase/
-    """
+    """PROVIDER TANLASH SAHIFASI"""
     permission_classes = [IsAuthenticated]
     
     def get(self, request, tariff_id):
@@ -51,34 +43,36 @@ class TariffPurchaseView(APIView):
         return Response({
             "success": True,
             
-            # ✅ Tarif (Minimal ma'lumot)
+            # Tarif
             "tariff": {
                 "id": tariff.id,
                 "name": tariff.name,
-                "price": int(tariff.price),
-                "duration_days": tariff.duration_days
+                "price": int(tariff.price),  # ✅ So'mda (47000)
+                "price_formatted": f"{int(tariff.price):,} so'm".replace(',', ' '),  # ✅ "47 000 so'm"
+                "duration_days": tariff.duration_days,
+                "duration_text": f"{tariff.duration_days} kun"
             },
             
-            # ✅ To'lov provaiderlari (Faqat URL)
+            # To'lov provaiderlari
             "payment_providers": [
                 {
                     "name": "Click",
-                    "payment_url": f"/api/click/pay/{tariff.id}/"
+                    "logo": "https://click.uz/click/images/logo.svg",
+                    "payment_url": f"/api/click/pay/{tariff.id}/",
+                    "description": "Click orqali to'lash"
                 },
                 {
-                    "name": "Payme", 
-                    "payment_url": f"/api/payme/pay/{tariff.id}/"
+                    "name": "Payme",    
+                    "logo": "https://payme.uz/logo.png",
+                    "payment_url": f"/api/payme/pay/{tariff.id}/",
+                    "description": "Payme orqali to'lash"
                 }
             ]
         })
 
 
 class MySubscriptionView(APIView):
-    """
-    MENING OBUNALARIM
-    
-    GET /tariffs/my-subscription/
-    """
+    """MENING OBUNALARIM"""
     permission_classes = [IsAuthenticated]
     
     def get(self, request):

@@ -101,6 +101,7 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     tariff_display.short_description = 'Tarif'
     
     def amount_display(self, obj):
+        amount_som = int(obj.amount / 100)
         formatted = f'{obj.amount:,.0f}'  # ✅ To'g'ridan-to'g'ri
         return format_html(
             '<span style="color: #28a745; font-weight: bold; font-size: 14px;">'

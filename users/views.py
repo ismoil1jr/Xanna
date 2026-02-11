@@ -409,13 +409,12 @@ class HomeAPIView(APIView):
                     "id": t.id,
                     "name": t.name,
                     "name_uz": t.name_uz,
-                    "price": t.price,
-                    "price_formatted": f"{int(t.price):,} so'm".replace(',', ' '),
+                    "price": int(t.price),  # ✅ So'mda (47000)
+                    "price_formatted": f"{int(t.price):,} so'm".replace(',', ' '),  # ✅ "47 000 so'm"
                     "duration_days": t.duration_days,
                     "duration_text": f"{t.duration_days} kun",
-                    "description": f"{t.duration_days} kunlik obuna",
                     
-                    # ✅ Features
+                    # Features
                     "features": [
                         "✅ Barcha kategoriyalarga kirish",
                         "✅ Cheksiz chat",
@@ -424,7 +423,7 @@ class HomeAPIView(APIView):
                         "✅ Story yuklash"
                     ],
                     
-                    # ✅ TO'G'RI URL - Provider tanlash sahifasiga
+                    # URL
                     "purchase_url": f"/api/tariffs/{t.id}/purchase/"
                 })
             
@@ -446,6 +445,7 @@ class HomeAPIView(APIView):
                 
                 "tariffs": tariffs_data
             })
+
         
         # ========================================
         # CASE B: OBUNA BOR
