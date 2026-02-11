@@ -381,26 +381,16 @@ class HomeAPIView(APIView):
     permission_classes = [AllowAny]
     
     def get(self, request):
-        # ========================================
-        # 1. AUTH YO'Q
-        # ========================================
+        # AUTH YO'Q
         if not request.user.is_authenticated:
             return Response({
                 "success": True,
                 "is_authenticated": False,
                 "has_subscription": False,
-                "page_type": "landing",
-                
-                # Frontend static qiladi:
-                # - XANNA tanitish
-                # - Kategoriyalar preview
-                # - Tarifflar
-                # - CTA: Register/Login
+                "page_type": "landing"
             })
         
-        # ========================================
-        # 2. OBUNA TEKSHIRISH
-        # ========================================
+        # OBUNA TEKSHIRISH
         subscription = ClientTariff.objects.filter(
             user=request.user,
             status='active',
@@ -408,21 +398,35 @@ class HomeAPIView(APIView):
         ).select_related('tariff').first()
         
         # ========================================
-        # CASE A: OBUNA YO'Q
+        # OBUNA YO'Q → TARIF LIST
         # ========================================
         if not subscription:
-            # Tarifflar
             tariffs = Tariff.objects.filter(is_active=True).order_by('price')
-            tariffs_data = [
-                {
+            tariffs_data = []
+            
+            for t in tariffs:
+                tariffs_data.append({
                     "id": t.id,
                     "name": t.name,
+                    "name_uz": t.name_uz,
                     "price": t.price,
+                    "price_formatted": f"{int(t.price):,} so'm".replace(',', ' '),
                     "duration_days": t.duration_days,
-                    "purchase_url": f"/api/click/pay/{t.id}/"
-                }
-                for t in tariffs
-            ]
+                    "duration_text": f"{t.duration_days} kun",
+                    "description": f"{t.duration_days} kunlik obuna",
+                    
+                    # ✅ Features
+                    "features": [
+                        "✅ Barcha kategoriyalarga kirish",
+                        "✅ Cheksiz chat",
+                        "✅ Rasm yuklash va tahlil",
+                        "✅ Kunlik motivatsiya",
+                        "✅ Story yuklash"
+                    ],
+                    
+                    # ✅ TO'G'RI URL - Provider tanlash sahifasiga
+                    "purchase_url": f"/tariffs/{t.id}/purchase/"
+                })
             
             return Response({
                 "success": True,
@@ -430,13 +434,16 @@ class HomeAPIView(APIView):
                 "has_subscription": False,
                 "page_type": "subscription_required",
                 
-                # User info
                 "user": {
                     "name": request.user.first_name or request.user.get_full_name(),
                     "phone": request.user.phone_number,
                 },
                 
-                # Tarifflar
+                "message": {
+                    "title": "🔒 Obuna sotib oling",
+                    "text": "XANNA bilan gaplashish uchun obuna kerak"
+                },
+                
                 "tariffs": tariffs_data
             })
         

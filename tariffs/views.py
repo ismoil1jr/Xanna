@@ -37,16 +37,11 @@ class TariffListAPIView(APIView):
         })
 
 
-class TariffPurchaseAPIView(APIView):
+class TariffPurchaseView(APIView):
     """
-    SOTIB OLISH SAHIFASI
+    PROVIDER TANLASH SAHIFASI
     
-    GET /tariffs/<id>/purchase/
-    
-    User bu sahifada:
-    1. Tarif ma'lumotlarini ko'radi
-    2. Click yoki Payme tanlaydi
-    3. Tanlagan provayderga o'tadi (redirect)
+    GET /tariffs/{id}/purchase/
     """
     permission_classes = [IsAuthenticated]
     
@@ -54,44 +49,28 @@ class TariffPurchaseAPIView(APIView):
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
         
         return Response({
-            'success': True,
-            'message': "To'lov usulini tanlang",
+            "success": True,
             
-            'user': {
-                'id': request.user.id,
-                'phone': getattr(request.user, 'phone_number', None),
-                'name': request.user.get_full_name() if hasattr(request.user, 'get_full_name') else str(request.user),
+            # ✅ Tarif (Minimal ma'lumot)
+            "tariff": {
+                "id": tariff.id,
+                "name": tariff.name_uz,
+                "price": int(tariff.price),
+                "duration_days": tariff.duration_days
             },
             
-            'tariff': {
-                'id': tariff.id,
-                'name': tariff.name,
-                'price': float(tariff.price),
-                'price_formatted': f"{tariff.price:,.0f} so'm",
-                'duration_days': tariff.duration_days,
-                'duration_text': self._get_duration_text(tariff.duration_days),
-            },
-            
-            # TO'LOV PROVIDERLARI
-            # User birini tanlasa, o'sha URL'ga o'tadi
-            # URL'ga o'tganda order yaratiladi va ilovaga redirect bo'ladi
-            'payment_providers': {
-                'click': {
-                    'name': 'Click',
-                    'url': f'/api/click/pay/{tariff.id}/',
-                    'method': 'GET'
+            # ✅ To'lov provaiderlari (Faqat URL)
+            "payment_providers": [
+                {
+                    "name": "Click",
+                    "payment_url": f"/api/click/pay/{tariff.id}/"
                 },
-                'payme': {
-                    'name': 'Payme',
-                    'url': f'/api/payme/pay/{tariff.id}/',
-                    'method': 'GET'
+                {
+                    "name": "Payme", 
+                    "payment_url": f"/api/payme/pay/{tariff.id}/"
                 }
-            }
+            ]
         })
-    
-    def _get_duration_text(self, days):
-        texts = {1: "1 kun", 7: "1 hafta", 30: "1 oy", 90: "3 oy", 365: "1 yil"}
-        return texts.get(days, f"{days} kun")
 
 
 class MySubscriptionView(APIView):
