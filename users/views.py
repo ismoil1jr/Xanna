@@ -354,9 +354,8 @@ class AccountDeleteView(APIView):
 
 
 # ============================================
-# users/views.py - TO'LIQ YANGILANGAN HomeAPIView
+# users/views.py - SODDA HOME API
 # ============================================
-
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
@@ -370,22 +369,34 @@ from ai.ai_client import get_ai_service
 
 class HomeAPIView(APIView):
     """
-    HOME PAGE API - Uch xil holat
+    HOME PAGE API
     
-    GET /api/home/
+    GET /
     
-    1. AUTH YO'Q → Landing Page (XANNA tanitish + Tarifflar)
-    2. AUTH BOR + OBUNA YO'Q → Tarif sotib olish sahifa
-    3. AUTH BOR + OBUNA BOR → Home Page (Motivatsiya + Kategoriyalar)
+    3 xil holat:
+    1. AUTH YO'Q → {is_authenticated: false}
+    2. AUTH BOR + OBUNA YO'Q → {has_subscription: false, tariffs: [...]}
+    3. AUTH BOR + OBUNA BOR → {has_subscription: true, categories: [...], motivation: {...}}
     """
     permission_classes = [AllowAny]
     
     def get(self, request):
         # ========================================
-        # 1. AUTH YO'Q → LANDING PAGE
+        # 1. AUTH YO'Q
         # ========================================
         if not request.user.is_authenticated:
-            return self._landing_page_response(request)
+            return Response({
+                "success": True,
+                "is_authenticated": False,
+                "has_subscription": False,
+                "page_type": "landing",
+                
+                # Frontend static qiladi:
+                # - XANNA tanitish
+                # - Kategoriyalar preview
+                # - Tarifflar
+                # - CTA: Register/Login
+            })
         
         # ========================================
         # 2. OBUNA TEKSHIRISH
@@ -396,326 +407,85 @@ class HomeAPIView(APIView):
             expires_at__gt=timezone.now()
         ).select_related('tariff').first()
         
+        # ========================================
+        # CASE A: OBUNA YO'Q
+        # ========================================
         if not subscription:
-            # AUTH BOR, OBUNA YO'Q → Tarif sotib olish
-            return self._tariff_purchase_page(request)
-        
-        # ========================================
-        # 3. AUTH BOR + OBUNA BOR → HOME PAGE
-        # ========================================
-        return self._home_page_response(request)
-    
-    # ========================================
-    # LANDING PAGE (AUTH YO'Q)
-    # ========================================
-    def _landing_page_response(self, request):
-        """
-        Landing Page - XANNA tanitish
-        
-        Ko'rsatish kerak:
-        - XANNA nima qiladi?
-        - Qanday kategoriyalar bor?
-        - Tarifflar
-        - CTA: Ro'yxatdan o'tish kerak
-        """
-        
-        # Kategoriyalar (preview)
-        categories = Category.objects.filter(is_active=True).order_by('order')[:6]
-        categories_data = []
-        
-        for cat in categories:
-            categories_data.append({
-                "id": cat.id,
-                "name": cat.name_uz,
-                "description": cat.description or f"{cat.name_uz} bo'yicha maslahatlar",
-                "image": request.build_absolute_uri(cat.image.url) if cat.image else None,
-                "icon": "🤖"  # Default icon
-            })
-        
-        # Tarifflar
-        tariffs = Tariff.objects.filter(is_active=True).order_by('price')
-        tariffs_data = []
-        
-        for tariff in tariffs:
-            tariffs_data.append({
-                "id": tariff.id,
-                "name": tariff.name,
-                "price": tariff.price,
-                "duration_days": tariff.duration_days,
-                "description": f"{tariff.duration_days} kunlik obuna",
-                "features": [
-                    "✅ Barcha kategoriyalarga kirish",
-                    "✅ Cheksiz chat",
-                    "✅ Rasm yuklash",
-                    "✅ Kunlik motivatsiya"
-                ]
-            })
-        
-        return Response({
-            "success": True,
-            "page_type": "landing",
-            "is_authenticated": False,
-            
-            # ========================================
-            # BRANDING
-            # ========================================
-            "branding": {
-                "title": "LOOKME",
-                "subtitle": "by XANNA",
-                "tagline": "Sizning shaxsiy AI yordamchingiz"
-            },
-            
-            # ========================================
-            # XANNA HAQIDA
-            # ========================================
-            "about_xanna": {
-                "title": "XANNA - Bu kim?",
-                "description": "XANNA - sizning shaxsiy AI yordamchingiz. U sizga kundalik hayotingizda yordam beradi, maslahatlar beradi va motivatsiya qiladi.",
-                "features": [
-                    {
-                        "icon": "💬",
-                        "title": "24/7 Yordam",
-                        "description": "XANNA har doim sizning yoningizda"
-                    },
-                    {
-                        "icon": "🎯",
-                        "title": "Shaxsiy yondashuv",
-                        "description": "Sizning ehtiyojlaringizga moslashadi"
-                    },
-                    {
-                        "icon": "🚀",
-                        "title": "Ko'p kategoriya",
-                        "description": "Turli sohalarda maslahat beradi"
-                    },
-                    {
-                        "icon": "💖",
-                        "title": "Kunlik motivatsiya",
-                        "description": "Har kuni sizni ilhomlantiradi"
-                    }
-                ]
-            },
-            
-            # ========================================
-            # KATEGORIYALAR PREVIEW
-            # ========================================
-            "categories": {
-                "title": "XANNA sizga nima yordam bera oladi?",
-                "description": "Turli sohalarda professional maslahatlar",
-                "items": categories_data
-            },
-            
-            # ========================================
-            # TARIFFLAR
-            # ========================================
-            "tariffs": {
-                "title": "Obuna bo'ling",
-                "description": "XANNA bilan har kuni o'sib boring",
-                "items": tariffs_data
-            },
-            
-            # ========================================
-            # CTA
-            # ========================================
-            "cta": {
-                "title": "Bugun XANNA bilan boshlang!",
-                "description": "Ro'yxatdan o'tib, obuna bo'ling",
-                "primary_button": {
-                    "text": "Ro'yxatdan o'tish",
-                    "action": "register",
-                    "link": "/register"
-                },
-                "secondary_button": {
-                    "text": "Kirish",
-                    "action": "login",
-                    "link": "/login"
-                }
-            },
-            
-            # ========================================
-            # OGOHLANTIRISH
-            # ========================================
-            "auth_required_message": "⚠️ XANNA bilan gaplashish uchun avval ro'yxatdan o'tishingiz va obuna sotib olishingiz kerak."
-        })
-    
-    # ========================================
-    # TARIF SOTIB OLISH SAHIFA (AUTH BOR, OBUNA YO'Q)
-    # ========================================
-    def _tariff_purchase_page(self, request):
-        """
-        Auth bor, lekin obuna yo'q
-        
-        Ko'rsatish:
-        - User ma'lumotlari
-        - "Obuna sotib oling" xabari
-        - Tarifflar
-        """
-        user = request.user
-        
-        # Tarifflar
-        tariffs = Tariff.objects.filter(is_active=True).order_by('price')
-        tariffs_data = []
-        
-        for tariff in tariffs:
-            tariffs_data.append({
-                "id": tariff.id,
-                "name": tariff.name,
-                "price": tariff.price,
-                "duration_days": tariff.duration_days,
-                "description": f"{tariff.duration_days} kunlik obuna",
-                "purchase_url": f"/api/tariffs/{tariff.id}/purchase/",
-                "features": [
-                    "✅ Barcha kategoriyalarga kirish",
-                    "✅ Cheksiz chat",
-                    "✅ Rasm yuklash",
-                    "✅ Kunlik motivatsiya"
-                ]
-            })
-        
-        # Kategoriyalar preview (nima olishini ko'rsatish)
-        categories = Category.objects.filter(is_active=True).order_by('order')
-        categories_preview = []
-        
-        for cat in categories:
-            categories_preview.append({
-                "id": cat.id,
-                "name": cat.name_uz,
-                "description": cat.description,
-                "image": request.build_absolute_uri(cat.image.url) if cat.image else None,
-                "locked": True  # ← Ochilmagan
-            })
-        
-        return Response({
-            "success": True,
-            "page_type": "subscription_required",
-            "is_authenticated": True,
-            "has_subscription": False,
-            
-            # User
-            "user": {
-                "id": user.id,
-                "name": user.first_name or user.get_full_name(),
-                "full_name": user.get_full_name(),
-                "phone": user.phone_number,
-                "email": user.email,
-                "profile_image": request.build_absolute_uri(user.profile_image.url) if user.profile_image else None,
-            },
-            
-            # Ogohlantirish
-            "message": {
-                "title": "🔒 Obuna sotib oling",
-                "description": "XANNA bilan gaplashish uchun obuna sotib olishingiz kerak.",
-                "icon": "🔒"
-            },
-            
             # Tarifflar
-            "tariffs": {
-                "title": "Tarif tanlang",
-                "description": "O'zingizga mos tarifni tanlang va XANNA bilan ishlashni boshlang",
-                "items": tariffs_data
-            },
+            tariffs = Tariff.objects.filter(is_active=True).order_by('price')
+            tariffs_data = [
+                {
+                    "id": t.id,
+                    "name": t.name,
+                    "price": t.price,
+                    "duration_days": t.duration_days,
+                    "purchase_url": f"/api/click/pay/{t.id}/"
+                }
+                for t in tariffs
+            ]
             
-            # Kategoriyalar preview (locked)
-            "categories_preview": {
-                "title": "Obuna bo'lganingizdan keyin ochiladi",
-                "description": "Barcha kategoriyalarga kirish imkoniyati",
-                "items": categories_preview
-            }
-        })
-    
-    # ========================================
-    # HOME PAGE (AUTH BOR, OBUNA BOR)
-    # ========================================
-    def _home_page_response(self, request):
-        """
-        To'liq Home Page - Obuna bor
-        
-        Ko'rsatish:
-        - Kunlik motivatsiya
-        - Barcha kategoriyalar
-        - Obuna holati
-        """
-        user = request.user
+            return Response({
+                "success": True,
+                "is_authenticated": True,
+                "has_subscription": False,
+                "page_type": "subscription_required",
+                
+                # User info
+                "user": {
+                    "name": request.user.first_name or request.user.get_full_name(),
+                    "phone": request.user.phone_number,
+                },
+                
+                # Tarifflar
+                "tariffs": tariffs_data
+            })
         
         # ========================================
-        # OBUNA MA'LUMOTLARI
+        # CASE B: OBUNA BOR
         # ========================================
-        subscription = ClientTariff.objects.filter(
-            user=user,
-            status='active',
-            expires_at__gt=timezone.now()
-        ).select_related('tariff').first()
         
+        # Obuna ma'lumotlari
         days_remaining = (subscription.expires_at - timezone.now()).days
         
         subscription_data = {
             "tariff_name": subscription.tariff.name,
-            "price": subscription.tariff.price,
-            "expires_at": subscription.expires_at.strftime('%d.%m.%Y %H:%M'),
-            "days_remaining": max(days_remaining, 0),
-            "is_active": True,
-            "status_color": "#28a745" if days_remaining > 7 else "#fd7e14" if days_remaining > 3 else "#dc3545"
+            "expires_at": subscription.expires_at.strftime('%d.%m.%Y'),
+            "days_remaining": max(days_remaining, 0)
         }
         
-        # ========================================
-        # KUNLIK MOTIVATSIYA
-        # ========================================
-        motivation = self._get_or_create_motivation(user)
+        # Motivatsiya
+        motivation = self._get_or_create_motivation(request.user)
         
         motivation_data = {
             "text": motivation.text,
-            "created_at": motivation.created_at.strftime('%d.%m.%Y %H:%M'),
-            "expires_at": motivation.expires_at.strftime('%H:%M'),
-            "expires_in_hours": round((motivation.expires_at - timezone.now()).total_seconds() / 3600, 1),
-            "is_expired": motivation.is_expired(),
-            "refresh_url": "/api/ai/refresh-motivation/"
+            "expires_in_hours": round((motivation.expires_at - timezone.now()).total_seconds() / 3600, 1)
         }
         
-        # ========================================
-        # KATEGORIYALAR (Admin paneldan qo'shilgan)
-        # ========================================
+        # Kategoriyalar
         categories = Category.objects.filter(is_active=True).order_by('order')
-        categories_data = []
-        
-        for cat in categories:
-            categories_data.append({
+        categories_data = [
+            {
                 "id": cat.id,
                 "name": cat.name_uz,
-                "name_en": cat.name,
-                "description": cat.description,
                 "image": request.build_absolute_uri(cat.image.url) if cat.image else None,
-                "chat_url": f"/api/ai/quick-chat/{cat.id}/",  # ← Yangi chat
-                "locked": False  # ← Ochiq
-            })
+                "chat_url": f"/api/ai/quick-chat/{cat.id}/"
+            }
+            for cat in categories
+        ]
         
-        # ========================================
-        # USER MA'LUMOTLARI
-        # ========================================
+        # User
         user_data = {
-            "id": user.id,
-            "name": user.first_name or user.get_full_name(),
-            "full_name": user.get_full_name(),
-            "phone": user.phone_number,
-            "email": user.email,
-            "profile_image": request.build_absolute_uri(user.profile_image.url) if user.profile_image else None,
-            "gender": user.gender,
-            "birth_date": user.birth_date.strftime('%d.%m.%Y') if user.birth_date else None,
-            "age": user.age if hasattr(user, 'age') else None,
+            "name": request.user.first_name or request.user.get_full_name(),
+            "full_name": request.user.get_full_name(),
+            "phone": request.user.phone_number,
+            "profile_image": request.build_absolute_uri(request.user.profile_image.url) if request.user.profile_image else None
         }
         
-        # ========================================
-        # RESPONSE
-        # ========================================
         return Response({
             "success": True,
-            "page_type": "home",
             "is_authenticated": True,
             "has_subscription": True,
-            
-            # Branding
-            "branding": {
-                "title": "LOOKME",
-                "subtitle": f"by {user.first_name or 'User'}"
-            },
+            "page_type": "home",
             
             # User
             "user": user_data,
@@ -723,31 +493,15 @@ class HomeAPIView(APIView):
             # Obuna
             "subscription": subscription_data,
             
-            # Kunlik motivatsiya
+            # Motivatsiya
             "motivation": motivation_data,
             
-            # Quote
-            "quote": {
-                "text": "Sizning kuningiz yorgin bo'lsin ✨",
-                "author": f"by {user.first_name or 'XANNA'}"
-            },
-            
-            # KATEGORIYALAR (Barchasi!)
-            "categories": {
-                "title": "XANNA sizga qanday yordam bera oladi?",
-                "description": "Kerakli kategoriyani tanlang va chatni boshlang",
-                "items": categories_data
-            },
-            
-            # Info
-            "info": {
-                "text": "💡 Har bir kategoriyada yangi chat boshlanadi. Chat history saqlanmaydi.",
-                "icon": "💡"
-            }
+            # Kategoriyalar
+            "categories": categories_data
         })
     
     # ========================================
-    # HELPER - MOTIVATSIYA
+    # HELPER
     # ========================================
     def _get_or_create_motivation(self, user):
         """Motivatsiya olish/yaratish"""
@@ -772,25 +526,20 @@ class HomeAPIView(APIView):
             )
     
     def _generate_motivation(self, user):
-        """AI motivatsiya generatsiya"""
+        """AI motivatsiya"""
         ai_service = get_ai_service()
         user_name = user.first_name or user.get_full_name()
         
         system_prompt = f"""
-Sen professional life coach va motivatorsan.
+Sen professional motivatorsan.
 
 FOYDALANUVCHI: {user_name}
-JINSI: {"Ayol" if user.gender == "female" else "Erkak" if user.gender else "Noma'lum"}
 
 VAZIFA:
-- 2-3 jumladan iborat QISQA motivatsion matn yoz
-- Juda SHAXSIY va SAMIMIY bo'lsin
-- Foydalanuvchini o'z nomi bilan chaqir
-- Emoji ishlatma!
+- 2 jumladan iborat QISQA motivatsion matn yoz
+- SHAXSIY va SAMIMIY bo'lsin
+- Emoji ishlat ammo kam!
 - O'ZBEK tilida!
-
-NAMUNA:
-"{user_name}, bugun sen ajoyib narsalarga qodirsan. Senga ishonaman!"
 """
         
         try:
@@ -800,4 +549,4 @@ NAMUNA:
             )
             return response.strip()
         except:
-            return f"{user_name}, bugun sen ajoyib narsalarga qodirsan! 💫"
+            return f"{user_name}, bugun sen ajoyib narsalarga qodirsan!"

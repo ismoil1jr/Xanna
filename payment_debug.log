@@ -27,3 +27,11 @@ INFO 2026-01-21 20:08:03,182 views [CLICK] Order: ID=79, User=12, Tariff=7
 INFO 2026-01-21 20:08:03,183 views [CLICK] Payment URL: https://my.click.uz/services/pay?service_id=your-service-id&merchant_id=your-merchant-id&amount=47000&transaction_param=79&return_url=https://xanna.uz/payment/success/
 INFO 2026-01-25 10:17:08,944 views [CLICK] Order yaratildi: ID=80, User=13, Tariff=7
 INFO 2026-02-09 17:11:03,472 views [CLICK PAY] Order yaratildi: ID=1, User=+998998011026, Amount=470 so'm
+INFO 2026-02-11 09:12:11,027 views [CLICK] Order yaratildi: 2, User: +998997777778, Amount: 470
+INFO 2026-02-11 09:12:11,029 views [CLICK] Redirect: https://my.click.uz/services/pay?service_id=93691&merchant_id=55114&amount=470&transaction_param=2&return_url=https://xannaofficial.uz/
+INFO 2026-02-11 09:12:32,793 views [PAYME] Order: ID=3, User=2, Tariff=1, Amount=47000 tiyin
+INFO 2026-02-11 09:13:40,978 views [PAYME] Order: ID=4, User=2, Tariff=1, Amount=47011100 tiyin
+INFO 2026-02-11 09:13:43,081 views [PAYME] Order: ID=5, User=2, Tariff=1, Amount=47011100 tiyin
+INFO 2026-02-11 09:13:44,082 views [PAYME] Order: ID=6, User=2, Tariff=1, Amount=47011100 tiyin
+INFO 2026-02-11 09:14:06,190 views [PAYME] Order: ID=7, User=2, Tariff=1, Amount=47011100 tiyin
+INFO 2026-02-11 09:14:18,831 views [PAYME] Order: ID=8, User=2, Tariff=1, Amount=47011100 tiyin
