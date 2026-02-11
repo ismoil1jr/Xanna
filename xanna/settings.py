@@ -76,7 +76,7 @@ INSTALLED_APPS = [
     "payme",
     "click_up",
 ]
-
+SITE_ID = 1
 SITE_URL = "https://xannaofficial.uz"  # Productionda o'zgartiring
 
 # GROQ API (BEPUL!)
