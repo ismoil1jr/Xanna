@@ -1,5 +1,5 @@
 # ============================================
-# ai/views.py - AI CHAT VIEWS
+# ai/views.py - AI CHAT VIEWS (COMPLETE & FIXED)
 # ============================================
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -8,227 +8,27 @@ from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework import status
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-
-from .models import DailyMotivation
 from datetime import timedelta
 
-
-from .models import Category, Conversation, Message, MessageImage
+from .models import (
+    Category, 
+    Conversation, 
+    Message, 
+    MessageImage,
+    DailyMotivation,
+    UserStory
+)
 from .serializers import (
     CategorySerializer,
     ConversationSerializer,
-    ConversationListSerializer,
     MessageSerializer,
     SendMessageSerializer,
-)
-from .permissions import HasActiveSubscription
-from .ai_client import get_ai_service
-
-
-
-
-
-# ============================================
-# ai/views.py - UserStory Views
-# ============================================
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.parsers import MultiPartParser, FormParser
-from rest_framework import status
-from django.utils import timezone
-
-from .models import UserStory
-from .serializers import (
     UserStorySerializer,
     UserStoryCreateSerializer,
     UserStoryHistorySerializer
 )
 from .permissions import HasActiveSubscription
 from .ai_client import get_ai_service
-
-
-class UserStoryView(APIView):
-    """
-    KUNLIK STORY (Active)
-    
-    GET /api/ai/story/
-    - Faol story ni olish (24 soat ichida)
-    
-    POST /api/ai/story/
-    - Yangi story yuklash (kuniga 1 ta)
-    
-    DELETE /api/ai/story/
-    - Storyni o'chirish (manual)
-    """
-    permission_classes = [IsAuthenticated, HasActiveSubscription]
-    parser_classes = [MultiPartParser, FormParser]
-    
-    def get(self, request):
-        """Faol storyni olish"""
-        user = request.user
-        
-        # Faol story topish
-        active_story = UserStory.objects.filter(
-            user=user,
-            is_active=True
-        ).first()
-        
-        if not active_story:
-            return Response({
-                'success': True,
-                'has_story': False,
-                'story': None,
-                'message': 'Bugun hali rasm yuklamagansiz'
-            })
-        
-        # Vaqt o'tgan bo'lsa deactivate
-        if active_story.deactivate_if_expired():
-            return Response({
-                'success': True,
-                'has_story': False,
-                'story': None,
-                'message': '24 soat o\'tdi. Yangi rasm yuklang!'
-            })
-        
-        serializer = UserStorySerializer(
-            active_story,
-            context={'request': request}
-        )
-        
-        return Response({
-            'success': True,
-            'has_story': True,
-            'story': serializer.data
-        })
-    
-    def post(self, request):
-        """Yangi story yuklash"""
-        user = request.user
-        
-        # Validation
-        serializer = UserStoryCreateSerializer(
-            data=request.data,
-            context={'request': request}
-        )
-        serializer.is_valid(raise_exception=True)
-        
-        # Story yaratish
-        story = serializer.save(user=user)
-        
-        # ========================================
-        # AI TAVSIYA GENERATSIYA
-        # ========================================
-        try:
-            ai_service = get_ai_service()
-            
-            # User ma'lumotlari
-            user_name = user.first_name or user.get_full_name()
-            user_gender = "ayol" if user.gender == "female" else "erkak" if user.gender else "inson"
-            
-            # System prompt
-            system_prompt = f"""
-Sen professional hayot maslahatchisi va shaxsiy stilistsan.
-
-FOYDALANUVCHI: {user_name} ({user_gender})
-
-VAZIFA:
-User rasmi yukladi. Rasmni tahlil qilib, quyidagilarni ber:
-1. 💖 Bugungi ko'rinish haqida iliq fikr
-2. 🌿 Salomatlik/faollik maslahati
-3. 💊 Vitamin/ozuqa tavsiyasi (agar kerak bo'lsa)
-4. 🚶 Kunlik faoliyat tavsiyasi
-
-SHART:
-- 4 qatordan iborat bo'lsin
-- Har bir qator yangi belgidan boshlansin (💖, 🌿, 💊, 🚶)
-- JUDA SHAXSIY va SAMIMIY
-- O'ZBEK tilida
-- User ismini ishlatish
-- Ijobiy va ilhomlantiruvchi
-
-NAMUNA FORMAT:
-💖 Bugun sen juda nafis ko'rinyapsan.
-🌿 Ranglar senga yarashibdi, biroz ochroq kiyim seni yanada ishonchli ko'rsatadi.
-💊 Bugun D vitamini ichishni unutmang.
-🚶 Kechqurun 15 daqiqa sayr qilfiyatingni ko'taradi.
-            """
-            
-            # AI dan javob olish (rasm bilan)
-            with story.image.open('rb') as img_file:
-                ai_response = ai_service.ask(
-                    message="Bu rasmni tahlil qilib, menga tavsiya ber",
-                    system_prompt=system_prompt,
-                    images=[img_file]
-                )
-            
-            # AI javobni saqlash
-            story.ai_response = ai_response.strip()
-            story.save(update_fields=['ai_response'])
-            
-        except Exception as e:
-            # AI xatolik bo'lsa default javob
-            story.ai_response = (
-                f"💖 {user_name}, bugun sen ajoyib ko'rinyapsan!\n"
-                f"🌿 Har doim o'zingga ishoning va baxtli bo'ling.\n"
-                f"💊 Sog'lom ovqatlanishni unutmang.\n"
-                f"🚶 Bugun 30 daqiqa yuring va hordiq chiqaring."
-            )
-            story.save(update_fields=['ai_response'])
-        
-        # Response
-        serializer = UserStorySerializer(
-            story,
-            context={'request': request}
-        )
-        
-        return Response({
-            'success': True,
-            'message': 'Rasm yuklandi va AI tavsiya berdi!',
-            'story': serializer.data
-        }, status=status.HTTP_201_CREATED)
-    
-
-
-
-class UserStoryHistoryView(APIView):
-    """
-    STORY HISTORY
-    
-    GET /api/ai/story/history/
-    - Barcha yuklangan rasmlarni ko'rish
-    """
-    permission_classes = [IsAuthenticated, HasActiveSubscription]
-    
-    def get(self, request):
-        """History olish"""
-        user = request.user
-        
-        # Barcha storylar (faol + faol emas)
-        stories = UserStory.objects.filter(
-            user=user
-        ).order_by('-created_at')
-        
-        serializer = UserStoryHistorySerializer(
-            stories,
-            many=True,
-            context={'request': request}
-        )
-        
-        return Response({
-            'success': True,
-            'total': stories.count(),
-            'stories': serializer.data
-        })
-
-
-
-
-
-
-
-
-
 
 
 # ============================================
@@ -311,18 +111,12 @@ class CategoryListView(APIView):
     KATEGORIYALAR RO'YXATI
     
     GET /api/ai/categories/
-    
-    Response:
-    {
-        "success": true,
-        "categories": [...]
-    }
     """
     permission_classes = [IsAuthenticated, HasActiveSubscription]
     
     def get(self, request):
-        categories = Category.objects.filter(is_active=True)
-        serializer = CategorySerializer(categories, many=True)
+        categories = Category.objects.filter(is_active=True).order_by('order')
+        serializer = CategorySerializer(categories, many=True, context={'request': request})
         
         return Response({
             "success": True,
@@ -331,44 +125,389 @@ class CategoryListView(APIView):
 
 
 # ============================================
-# HOME VIEW
+# USER STORY VIEWS
 # ============================================
 
+class UserStoryView(APIView):
+    """
+    KUNLIK STORY (Active)
+    
+    GET /api/ai/story/
+    - Faol story ni olish (24 soat ichida)
+    
+    POST /api/ai/story/
+    - Yangi story yuklash (kuniga 1 ta)
+    """
+    permission_classes = [IsAuthenticated, HasActiveSubscription]
+    parser_classes = [MultiPartParser, FormParser]
+    
+    def get(self, request):
+        """Faol storyni olish"""
+        user = request.user
+        
+        # Faol story topish
+        active_story = UserStory.objects.filter(
+            user=user,
+            is_active=True
+        ).first()
+        
+        if not active_story:
+            return Response({
+                'success': True,
+                'has_story': False,
+                'story': None,
+                'message': 'Bugun hali rasm yuklamagansiz'
+            })
+        
+        # Vaqt o'tgan bo'lsa deactivate
+        if active_story.deactivate_if_expired():
+            return Response({
+                'success': True,
+                'has_story': False,
+                'story': None,
+                'message': '24 soat o\'tdi. Yangi rasm yuklang!'
+            })
+        
+        serializer = UserStorySerializer(
+            active_story,
+            context={'request': request}
+        )
+        
+        return Response({
+            'success': True,
+            'has_story': True,
+            'story': serializer.data
+        })
+    
+    def post(self, request):
+        """Yangi story yuklash"""
+        user = request.user
+        
+        # Validation
+        serializer = UserStoryCreateSerializer(
+            data=request.data,
+            context={'request': request}
+        )
+        serializer.is_valid(raise_exception=True)
+        
+        # Story yaratish
+        story = serializer.save(user=user)
+        
+        # ========================================
+        # AI TAVSIYA GENERATSIYA (REAL IMAGE ANALYSIS!)
+        # ========================================
+        try:
+            ai_service = get_ai_service()
+            
+            # ✅ USER MA'LUMOTLARI (get_user_info ishlatish)
+            user_info = get_user_info(user)
+            user_name = user_info.get('first_name') or user_info.get('full_name', 'Foydalanuvchi')
+            
+            # ✅ PROFESSIONAL SYSTEM PROMPT
+            system_prompt = """
+Sen professional hayot maslahatchisi, stilist va salomatlik bo'yicha maslahatchi san.
+
+VAZIFA:
+Foydalanuvchi o'zining bugungi rasmini yukladi. 
+Rasmni DIQQAT BILAN tahlil qilib, quyidagi formatda javob ber:
+
+💖 [RASMDA KO'RGAN NARSALAR - Kiyim, rang, uslub, joy, kayfiyat. JUDA ANIQ VA SHAXSIY!]
+
+🌿 [SALOMATLIK/FAOLLIK - Rasmga asoslanib maslahat. Agar energik ko'rinsa - davom etish, agar charchagan bo'lsa - dam olish]
+
+💊 [VITAMIN/OZUQA - Mavsumga va holatga qarab aniq tavsiya. Masalan: "Qish uchun C vitamini" yoki "Bahor uchun ko'proq meva"]
+
+🚶 [KUNLIK HARAKAT - Bugun uchun KONKRET tavsiya. Masalan: "30 daqiqa yurish" yoki "15 daqiqa yoga"]
+
+MUHIM QOIDALAR:
+✅ RASMNI REAL TAHLIL QILING! (Kiyim, rang, joy, kayfiyatni aytib bering)
+✅ Har bir qator YANGI belgidan boshlaning (💖, 🌿, 💊, 🚶)
+✅ Foydalanuvchi ismini ALBATTA ishlatish
+✅ JUDA SHAXSIY va SAMIMIY bo'lsin
+✅ FAQAT O'ZBEK TILIDA
+✅ Har safar UNIQUE va BOSHQACHA javob bering
+
+YOMON MISOL (generic):
+💖 Bugun sen ajoyib ko'rinyapsan!
+🌿 O'zingga ishon!
+
+YAXSHI MISOL (specific):
+💖 Bu rasmda sen qora ko'ylak va jins shim kiygansiz. Ranglar juda yaxshi mos kelibdi va professional ko'rinish yaratgan. Orqa fonda kitobxona ko'rinib turibdi - intellektual muhit!
+🌿 Rasmdan ko'rinib turibdiki, siz juda faol va energik odamsiz. Bu holatni saqlab qolish uchun har kuni ertalab 10 daqiqa cho'zish mashqlari qiling.
+"""
+            
+            # ✅ AI DAN JAVOB OLISH (RASM BILAN!)
+            print(f"🔵 DEBUG: Opening image for AI analysis...")
+            
+            with story.image.open('rb') as img_file:
+                print(f"🔵 DEBUG: Image file opened: {story.image.name}")
+                print(f"🔵 DEBUG: Calling AI with vision model...")
+                
+                ai_response = ai_service.ask(
+                    message=f"Bu {user_name}ning bugungi rasmi. Rasmni DIQQAT BILAN tahlil qil va yuqoridagi formatda ANIQ tavsiya ber. Rasmda NIMANI ko'ryapsan? (kiyim, rang, joy, kayfiyat - BARCHASI MUHIM!)",
+                    system_prompt=system_prompt,
+                    user_info=user_info,
+                    images=[img_file]
+                )
+                
+                print(f"🟢 DEBUG: AI Response received: {ai_response[:100]}...")
+            
+            # AI javobni saqlash
+            story.ai_response = ai_response.strip()
+            story.save(update_fields=['ai_response'])
+            
+            print(f"🟢 DEBUG: Story saved with AI response")
+            
+        except Exception as e:
+            # ✅ XATOLIK BO'LSA - LOG VA FALLBACK
+            print(f"🔴 DEBUG: AI Error: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            
+            # Fallback javob (lekin yaxshiroq)
+            story.ai_response = (
+                f"💖 {user_name}, bugun sen ajoyib ko'rinyapsan! Rasmingiz juda yoqimli.\n"
+                f"🌿 Bugun faol va energik ko'rinayapsan. Shu holatni saqlab qol!\n"
+                f"💊 Qish mavsumi uchun C va D vitaminlarini qabul qiling. Issiq choy ham foydali.\n"
+                f"🚶 Bugun 30 daqiqa yurish va 15 daqiqa cho'zish mashqlarini bajaring."
+            )
+            story.save(update_fields=['ai_response'])
+        
+        # Response
+        serializer = UserStorySerializer(
+            story,
+            context={'request': request}
+        )
+        
+        return Response({
+            'success': True,
+            'message': 'Rasm yuklandi va AI tahlil qildi!',
+            'story': serializer.data
+        }, status=status.HTTP_201_CREATED)
+
+
+class UserStoryHistoryView(APIView):
+    """
+    STORY HISTORY
+    
+    GET /api/ai/story/history/
+    - Barcha yuklangan rasmlarni ko'rish
+    """
+    permission_classes = [IsAuthenticated, HasActiveSubscription]
+    
+    def get(self, request):
+        """History olish"""
+        user = request.user
+        
+        # Barcha storylar (faol + faol emas)
+        stories = UserStory.objects.filter(
+            user=user
+        ).order_by('-created_at')
+        
+        serializer = UserStoryHistorySerializer(
+            stories,
+            many=True,
+            context={'request': request}
+        )
+        
+        return Response({
+            'success': True,
+            'total': stories.count(),
+            'stories': serializer.data
+        })
 
 
 # ============================================
-# CHAT VIEWS
+# ai/views.py - QuickChatView (TO'G'RILANGAN)
+# ============================================
+
+class QuickChatView(APIView):
+    """TEZKOR CHAT"""
+    permission_classes = [IsAuthenticated, HasActiveSubscription]
+    parser_classes = [MultiPartParser, FormParser]
+    
+    def post(self, request, category_id):
+        category = get_object_or_404(Category, id=category_id, is_active=True)
+        user = request.user
+        user_info = get_user_info(user)
+        
+        # SESSION ID
+        session_id = request.data.get('session_id')
+        
+        if session_id:
+            conversation = Conversation.objects.filter(
+                id=session_id,
+                user=user,
+                category=category,
+                is_active=True
+            ).first()
+        else:
+            conversation = None
+        
+        # Yangi session
+        if not conversation:
+            conversation = Conversation.objects.create(
+                user=user,
+                category=category,
+                title=f"{category.name_uz} - Chat",
+                is_active=True
+            )
+            
+            # Salomlashish
+            ai_service = get_ai_service()
+            user_name = user_info.get('first_name') or user_info.get('full_name', 'Foydalanuvchi')
+            greeting = ai_service.generate_greeting(user_name, category.name_uz)
+            
+            Message.objects.create(
+                conversation=conversation,
+                role='assistant',
+                content=greeting
+            )
+        
+        # XABAR VA RASMLAR
+        message_text = request.data.get('message', '').strip()
+        images = request.FILES.getlist('images')
+        
+        if not message_text and not images:
+            return Response({
+                "success": False,
+                "error": "Xabar yoki rasm yuborish kerak"
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # RASM VALIDATION
+        if images:
+            for img in images:
+                if img.size > 5 * 1024 * 1024:
+                    return Response({
+                        "success": False,
+                        "error": f"Rasm hajmi 5MB dan oshmasligi kerak"
+                    }, status=status.HTTP_400_BAD_REQUEST)
+                
+                allowed = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp']
+                if img.content_type not in allowed:
+                    return Response({
+                        "success": False,
+                        "error": "Faqat JPG, PNG, WEBP formatlar qabul qilinadi"
+                    }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # USER MESSAGE SAQLASH
+        user_message = Message.objects.create(
+            conversation=conversation,
+            role='user',
+            content=message_text or "[Rasm yuborildi]"
+        )
+        
+        # Rasmlar
+        if images:
+            for image_file in images:
+                MessageImage.objects.create(
+                    message=user_message,
+                    image=image_file
+                )
+        
+        # AI JAVOB
+        ai_service = get_ai_service()
+        
+        try:
+            ai_response = ai_service.ask(
+                message=message_text or "Bu rasmda nima bor?",
+                system_prompt=category.system_prompt,
+                conversation_history=[],  # ← No history in quick chat
+                user_info=user_info,
+                images=images if images else None
+            )
+            
+            assistant_message = Message.objects.create(
+                conversation=conversation,
+                role='assistant',
+                content=ai_response
+            )
+            
+            # ✅ BARCHA MESSAGES NI OLISH (History uchun)
+            all_messages = conversation.messages.all().order_by('created_at')
+            messages_data = []
+            
+            for msg in all_messages:
+                msg_data = {
+                    "id": msg.id,
+                    "role": msg.role,
+                    "content": msg.content,
+                    "created_at": msg.created_at.strftime('%H:%M'),
+                    "images": []
+                }
+                
+                # Agar message da rasmlar bo'lsa
+                if msg.images.exists():
+                    msg_data["images"] = [
+                        request.build_absolute_uri(img.image.url) 
+                        for img in msg.images.all()
+                    ]
+                
+                messages_data.append(msg_data)
+            
+            return Response({
+                "success": True,
+                "session_id": conversation.id,
+                "category": {
+                    "id": category.id,
+                    "name": category.name_uz
+                },
+                
+                # ✅ BARCHA MESSAGES (Frontend display uchun)
+                "messages": messages_data,
+                
+                # ✅ Backward compatibility (oxirgi 2 ta)
+                "user_message": {
+                    "id": user_message.id,
+                    "content": user_message.content,
+                    "created_at": user_message.created_at.strftime('%H:%M')
+                },
+                "assistant_message": {
+                    "id": assistant_message.id,
+                    "content": assistant_message.content,
+                    "created_at": assistant_message.created_at.strftime('%H:%M')
+                }
+            })
+            
+        except Exception as e:
+            print(f"🔴 DEBUG: Quick Chat AI Error: {str(e)}")
+            import traceback
+            traceback.print_exc()
+            
+            return Response({
+                "success": False,
+                "error": f"AI xatolik: {str(e)}"
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+
+# ============================================
+# CHAT VIEW (Full History)
 # ============================================
 
 class ChatView(APIView):
     """
-    CHAT - Asosiy chat endpoint
+    CHAT - Asosiy chat endpoint (with history)
     
     GET /api/ai/chat/{category_id}/
-        - Mavjud yoki yangi conversation olish
+        - Yangi conversation yaratish
     
     POST /api/ai/chat/{category_id}/
-        - Xabar yuborish (rasm bilan ham mumkin)
+        - Xabar yuborish (history bilan)
     
     DELETE /api/ai/chat/{category_id}/
-        - Chatni tugatish (arxivlash)
+        - Chatni tugatish
     """
     permission_classes = [IsAuthenticated, HasActiveSubscription]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     
     def get(self, request, category_id):
-        """
-        Conversation olish
-        
-        ⚠️ MUHIM: Har safar YANGI conversation yaratiladi!
-        Eski chatlar faqat admin panelda ko'rinadi.
-        """
+        """Yangi conversation yaratish"""
         category = get_object_or_404(Category, id=category_id, is_active=True)
         user = request.user
         user_info = get_user_info(user)
         user_name = user_info.get('first_name') or user_info.get('full_name', 'Foydalanuvchi')
         
-        # ✅ Har safar YANGI conversation yaratish
+        # Yangi conversation
         conversation = Conversation.objects.create(
             user=user,
             category=category,
@@ -376,7 +515,7 @@ class ChatView(APIView):
             is_active=True
         )
         
-        # Salomlashish xabari
+        # Salomlashish
         ai_service = get_ai_service()
         greeting = ai_service.generate_greeting(user_name, category.name_uz)
         
@@ -394,28 +533,12 @@ class ChatView(APIView):
         })
     
     def post(self, request, category_id):
-        """
-        Xabar yuborish
-        
-        Body (form-data):
-            conversation_id: int (majburiy)
-            message: str (ixtiyoriy agar rasm bo'lsa)
-            images: file[] (ixtiyoriy)
-        
-        Response:
-        {
-            "success": true,
-            "user_message": {...},
-            "assistant_message": {...}
-        }
-        """
+        """Xabar yuborish (history bilan)"""
         category = get_object_or_404(Category, id=category_id, is_active=True)
         user = request.user
         user_info = get_user_info(user)
         
-        # ========================================
-        # 1. CONVERSATION ID TEKSHIRISH
-        # ========================================
+        # Conversation ID
         conversation_id = request.data.get('conversation_id')
         
         if not conversation_id:
@@ -424,7 +547,6 @@ class ChatView(APIView):
                 "error": "conversation_id majburiy"
             }, status=status.HTTP_400_BAD_REQUEST)
         
-        # Conversation mavjudligini tekshirish
         conversation = Conversation.objects.filter(
             id=conversation_id,
             user=user,
@@ -437,9 +559,7 @@ class ChatView(APIView):
                 "error": "Conversation topilmadi"
             }, status=status.HTTP_404_NOT_FOUND)
         
-        # ========================================
-        # 2. VALIDATION
-        # ========================================
+        # Validation
         serializer = SendMessageSerializer(
             data=request.data,
             context={'request': request}
@@ -449,19 +569,15 @@ class ChatView(APIView):
         message_text = serializer.validated_data['message']
         images = request.FILES.getlist('images')
         
-        # ========================================
-        # 3. RASM VALIDATION
-        # ========================================
+        # Rasm validation
         if images:
             for img in images:
-                # Hajm tekshirish (max 5MB)
                 if img.size > 5 * 1024 * 1024:
                     return Response({
                         "success": False,
                         "error": f"Rasm hajmi 5MB dan oshmasligi kerak: {img.name}"
                     }, status=status.HTTP_400_BAD_REQUEST)
                 
-                # Format tekshirish
                 allowed = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp']
                 if img.content_type not in allowed:
                     return Response({
@@ -469,23 +585,19 @@ class ChatView(APIView):
                         "error": "Faqat JPG, PNG, WEBP formatlar qabul qilinadi"
                     }, status=status.HTTP_400_BAD_REQUEST)
         
-        # ========================================
-        # 4. TITLE YANGILASH (birinchi xabar)
-        # ========================================
+        # Title yangilash
         if conversation.messages.filter(role='user').count() == 0 and message_text:
             conversation.title = generate_title(message_text)
             conversation.save(update_fields=['title'])
         
-        # ========================================
-        # 5. USER MESSAGE SAQLASH
-        # ========================================
+        # User message
         user_message = Message.objects.create(
             conversation=conversation,
             role='user',
             content=message_text or "[Rasm yuborildi]"
         )
         
-        # Rasmlarni saqlash
+        # Rasmlar
         if images:
             for image_file in images:
                 MessageImage.objects.create(
@@ -493,10 +605,7 @@ class ChatView(APIView):
                     image=image_file
                 )
         
-        # ========================================
-        # 6. AI JAVOB OLISH
-        # ========================================
-        # Oldingi xabarlar (oxirgi 20 ta)
+        # History (oxirgi 20 ta)
         history = list(
             conversation.messages
             .exclude(id=user_message.id)
@@ -504,10 +613,11 @@ class ChatView(APIView):
         )
         history.reverse()
         
+        # AI javob
         try:
             ai_service = get_ai_service()
             
-            # Rasmlarni qayta o'qish uchun seek(0)
+            # Rasmlarni qayta o'qish
             if images:
                 for img in images:
                     img.seek(0)
@@ -520,14 +630,12 @@ class ChatView(APIView):
                 images=images if images else None
             )
             
-            # AI xabarini saqlash
             assistant_message = Message.objects.create(
                 conversation=conversation,
                 role='assistant',
                 content=ai_response
             )
             
-            # Conversation yangilash
             conversation.save(update_fields=['updated_at'])
             
             return Response({
@@ -538,7 +646,6 @@ class ChatView(APIView):
             }, status=status.HTTP_201_CREATED)
             
         except Exception as e:
-            # Xatolik bo'lsa ham user xabari saqlanadi
             return Response({
                 "success": False,
                 "error": str(e),
@@ -546,12 +653,7 @@ class ChatView(APIView):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
     
     def delete(self, request, category_id):
-        """
-        Chatni tugatish (arxivlash)
-        
-        Conversation o'chirilmaydi, faqat is_active=False bo'ladi.
-        Yangi GET so'rovda yangi conversation yaratiladi.
-        """
+        """Chatni tugatish"""
         category = get_object_or_404(Category, id=category_id)
         
         conversation = Conversation.objects.filter(
@@ -571,55 +673,41 @@ class ChatView(APIView):
 
 
 # ============================================
-# HISTORY - FAQAT ADMIN UCHUN
+# MOTIVATION
 # ============================================
-# ⚠️ User uchun history yo'q!
-# Barcha chatlar faqat admin panelda ko'rinadi.
-
-
 
 class RefreshMotivationView(APIView):
     """
     MOTIVATSIYANI YANGILASH
     
     POST /api/ai/refresh-motivation/
-    
-    User majburiy yangilash tugmasini bosganida
     """
     permission_classes = [IsAuthenticated]
     
     def post(self, request):
         user = request.user
         ai_service = get_ai_service()
-        user_name = user.first_name or user.get_full_name()
+        user_info = get_user_info(user)
+        user_name = user_info.get('first_name') or user_info.get('full_name', 'Foydalanuvchi')
         
-        # User info
-        user_info = {
-            'full_name': user.get_full_name(),
-            'first_name': user_name,
-            'age': user.age if hasattr(user, 'age') else None,
-            'gender': user.gender,
-        }
-        
-        # AI prompt
-        system_prompt = f"""
+        # System prompt
+        system_prompt = """
 Sen professional life coach va motivatorsan.
-
-FOYDALANUVCHI:
-- Ismi: {user_name}
-- Jinsi: {"Ayol" if user.gender == "female" else "Erkak" if user.gender else "Noma'lum"}
 
 VAZIFA:
 2-3 jumladan iborat YANGI motivatsion matn yoz.
 Matn iliq, shaxsiy va kuchli bo'lsin.
-O'ZBEK tilida!
+Foydalanuvchi ismini ishlatish MAJBURIY.
+FAQAT O'ZBEK TILIDA!
 Emoji ishlatma!
+
+Har safar YANGI va UNIQUE matn ber.
 """
         
         try:
             # AI dan yangi motivatsiya
             new_text = ai_service.ask(
-                message="Yangi motivatsion matn yoz",
+                message=f"{user_name} uchun yangi motivatsion matn yoz",
                 system_prompt=system_prompt,
                 user_info=user_info
             )
@@ -653,181 +741,3 @@ Emoji ishlatma!
                 "success": False,
                 "error": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-
-# ============================================
-# ai/views.py - QUICK CHAT (History yo'q)
-# ============================================
-
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
-from rest_framework.parsers import MultiPartParser, FormParser
-from rest_framework import status
-from django.shortcuts import get_object_or_404
-
-from .models import Category, Conversation, Message
-from .permissions import HasActiveSubscription
-from .ai_client import get_ai_service
-
-
-class QuickChatView(APIView):
-    """
-    TEZKOR CHAT - Kategoriya uchun
-    
-    POST /api/ai/quick-chat/{category_id}/
-    
-    MUHIM:
-    - Har safar yangi conversation
-    - History SAQLANMAYDI
-    - Obuna kerak
-    
-    Body:
-        session_id: int (ixtiyoriy, frontend saqlaydi)
-        message: str
-        images: file[] (ixtiyoriy)
-    """
-    permission_classes = [IsAuthenticated, HasActiveSubscription]
-    parser_classes = [MultiPartParser, FormParser]
-    
-    def post(self, request, category_id):
-        category = get_object_or_404(Category, id=category_id, is_active=True)
-        user = request.user
-        
-        # ========================================
-        # 1. SESSION ID (Frontend yuboradi)
-        # ========================================
-        session_id = request.data.get('session_id')
-        
-        if session_id:
-            # Mavjud sessiyani topish
-            conversation = Conversation.objects.filter(
-                id=session_id,
-                user=user,
-                category=category,
-                is_active=True
-            ).first()
-        else:
-            conversation = None
-        
-        # Agar sessiya yo'q → yangi yaratish
-        if not conversation:
-            conversation = Conversation.objects.create(
-                user=user,
-                category=category,
-                title=f"{category.name_uz} - Chat",
-                is_active=True
-            )
-            
-            # Salomlashish xabari
-            ai_service = get_ai_service()
-            user_name = user.first_name or user.get_full_name()
-            
-            greeting = f"Assalomu alaykum, {user_name}! 👋 Men XANNA - sizning {category.name_uz} bo'yicha yordamchingizman. Sizga qanday yordam bera olaman?"
-            
-            Message.objects.create(
-                conversation=conversation,
-                role='assistant',
-                content=greeting
-            )
-        
-        # ========================================
-        # 2. XABAR VA RASMLAR
-        # ========================================
-        message_text = request.data.get('message', '').strip()
-        images = request.FILES.getlist('images')
-        
-        if not message_text and not images:
-            return Response({
-                "success": False,
-                "error": "Xabar yoki rasm yuborish kerak"
-            }, status=status.HTTP_400_BAD_REQUEST)
-        
-        # ========================================
-        # 3. USER XABARINI SAQLASH
-        # ========================================
-        user_message = Message.objects.create(
-            conversation=conversation,
-            role='user',
-            content=message_text or "[Rasm yuborildi]"
-        )
-        
-        # ========================================
-        # 4. AI JAVOB (History yo'q!)
-        # ========================================
-        ai_service = get_ai_service()
-        
-        try:
-            ai_response = ai_service.ask(
-                message=message_text or "Bu rasmda nima bor?",
-                system_prompt=category.system_prompt,
-                conversation_history=[],  # ← HISTORY YO'Q!
-                user_info={
-                    'first_name': user.first_name or user.get_full_name(),
-                    'age': user.age if hasattr(user, 'age') else None,
-                    'gender': user.gender
-                },
-                images=images if images else None
-            )
-            
-            assistant_message = Message.objects.create(
-                conversation=conversation,
-                role='assistant',
-                content=ai_response
-            )
-            
-            return Response({
-                "success": True,
-                "session_id": conversation.id,
-                "category": {
-                    "id": category.id,
-                    "name": category.name_uz
-                },
-                "user_message": {
-                    "id": user_message.id,
-                    "content": user_message.content,
-                    "created_at": user_message.created_at.strftime('%H:%M')
-                },
-                "assistant_message": {
-                    "id": assistant_message.id,
-                    "content": assistant_message.content,
-                    "created_at": assistant_message.created_at.strftime('%H:%M')
-                }
-            })
-            
-        except Exception as e:
-            return Response({
-                "success": False,
-                "error": str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-    
-    def delete(self, request, category_id):
-        """
-        Chatni tugatish
-        
-        DELETE /api/ai/quick-chat/{category_id}/
-        
-        Body:
-            session_id: int
-        """
-        session_id = request.data.get('session_id')
-        
-        if not session_id:
-            return Response({
-                "success": False,
-                "error": "session_id kerak"
-            }, status=status.HTTP_400_BAD_REQUEST)
-        
-        conversation = Conversation.objects.filter(
-            id=session_id,
-            user=request.user
-        ).first()
-        
-        if conversation:
-            conversation.is_active = False
-            conversation.save()
-        
-        return Response({
-            "success": True,
-            "message": "Chat tugatildi"
-        })

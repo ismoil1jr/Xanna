@@ -7,21 +7,40 @@ from django.utils import timezone
 from datetime import timedelta
 
 class CategorySerializer(serializers.ModelSerializer):
-    """
-    Kategoriya serializer
+    """Category serializer with chat URL"""
     
-    GET /api/ai/categories/
-    """
+    chat_url = serializers.SerializerMethodField()
+    quick_chat_url = serializers.SerializerMethodField()
+    image = serializers.SerializerMethodField()
+    
     class Meta:
         model = Category
-        fields = (
+        fields = [
             'id',
             'name',
             'name_uz',
             'description',
             'image',
             'order',
-        )
+            'is_active',
+            'chat_url',        # ← YANGI!
+            'quick_chat_url',  # ← YANGI!
+        ]
+    
+    def get_image(self, obj):
+        """Full image URL"""
+        request = self.context.get('request')
+        if obj.image and request:
+            return request.build_absolute_uri(obj.image.url)
+        return None
+    
+    def get_chat_url(self, obj):
+        """Full chat URL (with history)"""
+        return f"/api/ai/chat/{obj.id}/"
+    
+    def get_quick_chat_url(self, obj):
+        """Quick chat URL (no history)"""
+        return f"/api/ai/quick-chat/{obj.id}/"
 
 
 class MessageImageSerializer(serializers.ModelSerializer):

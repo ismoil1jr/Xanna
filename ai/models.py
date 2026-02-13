@@ -1,6 +1,13 @@
 # ============================================
-# ai/models.py - PROFESSIONAL AI CHAT MODELS
+# ai/models.py - COMPLETE AI MODELS
 # ============================================
+# Features:
+# - Chat 2 soat auto-expire
+# - Story admin panel visibility
+# - User daily limits
+# - Professional structure
+# ============================================
+
 from django.db import models
 from django.conf import settings
 from django.utils import timezone
@@ -10,8 +17,6 @@ from datetime import timedelta
 class Category(models.Model):
     """
     AI Chat kategoriyalari
-    
-    Masalan: Psixolog, Shifokor, Huquqshunos, Til o'rgatuvchi
     
     Admin system_prompt orqali AI ga buyruq beradi.
     Bu buyruq 1000% ishlaydi!
@@ -84,8 +89,10 @@ class Conversation(models.Model):
     """
     Chat suhbatlari
     
-    Har bir user har bir kategoriyada bitta aktiv conversation ga ega.
-    Eski conversationlar tarixda saqlanadi.
+    ✅ YANGI: 2 soat auto-expire
+    
+    Har bir conversation 2 soat faol.
+    2 soatdan keyin avtomatik deactivate bo'ladi.
     """
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -112,7 +119,7 @@ class Conversation(models.Model):
     is_active = models.BooleanField(
         default=True,
         verbose_name="Faol",
-        help_text="False = arxivlangan"
+        help_text="False = arxivlangan yoki muddati o'tgan"
     )
     
     created_at = models.DateTimeField(
@@ -124,14 +131,57 @@ class Conversation(models.Model):
         auto_now=True,
         verbose_name="Oxirgi xabar"
     )
+    
+    # ✅ YANGI: Expiration
+    expires_at = models.DateTimeField(
+        verbose_name="Tugash vaqti",
+        help_text="2 soatdan keyin",
+        blank=True,
+        null=True
+    )
 
     class Meta:
         ordering = ['-updated_at']
         verbose_name = "Suhbat"
         verbose_name_plural = "Suhbatlar"
+        indexes = [
+            models.Index(fields=['user', '-updated_at']),
+            models.Index(fields=['user', 'is_active']),
+            models.Index(fields=['expires_at']),
+        ]
 
     def __str__(self):
-        return f"{self.user.get_full_name()} - {self.category.name_uz}"
+        status = "🟢 Faol" if self.is_active else "⚪ Arxiv"
+        return f"{status} - {self.user.get_full_name()} - {self.category.name_uz}"
+    
+    def save(self, *args, **kwargs):
+        """Yangi conversation yaratilganda 2 soat qo'shish"""
+        if not self.pk and not self.expires_at:
+            self.expires_at = timezone.now() + timedelta(hours=2)
+        super().save(*args, **kwargs)
+    
+    def is_expired(self):
+        """2 soat o'tdimi?"""
+        if not self.expires_at:
+            return False
+        return timezone.now() >= self.expires_at
+    
+    def deactivate_if_expired(self):
+        """Agar vaqt o'tgan bo'lsa deactivate qilish"""
+        if self.is_expired() and self.is_active:
+            self.is_active = False
+            self.save(update_fields=['is_active'])
+            return True
+        return False
+    
+    @property
+    def time_remaining_minutes(self):
+        """Qolgan daqiqalar"""
+        if not self.expires_at or self.is_expired():
+            return 0
+        
+        remaining = self.expires_at - timezone.now()
+        return int(remaining.total_seconds() / 60)
     
     @property
     def message_count(self):
@@ -183,6 +233,9 @@ class Message(models.Model):
         ordering = ['created_at']
         verbose_name = "Xabar"
         verbose_name_plural = "Xabarlar"
+        indexes = [
+            models.Index(fields=['conversation', 'created_at']),
+        ]
 
     def __str__(self):
         role_display = "👤" if self.role == 'user' else "🤖"
@@ -220,15 +273,11 @@ class MessageImage(models.Model):
 
     def __str__(self):
         return f"Rasm #{self.id} - Xabar #{self.message.id}"
-    
 
-# ============================================
-# ai/models.py - DailyMotivation (TO'G'RILANGAN)
-# ============================================
 
 class DailyMotivation(models.Model):
     """
-    Har kuni/5 soatda yangi motivatsiya
+    Har 5 soatda yangi motivatsiya
     
     User uchun shaxsiy motivatsion matn.
     AI har 5 soatda yangi matn generatsiya qiladi.
@@ -253,8 +302,8 @@ class DailyMotivation(models.Model):
     expires_at = models.DateTimeField(
         verbose_name="Tugash vaqti",
         help_text="5 soatdan keyin yangilanadi",
-        blank=True,  # ← QO'SHILDI
-        null=True     # ← QO'SHILDI
+        blank=True,
+        null=True
     )
     
     class Meta:
@@ -266,34 +315,23 @@ class DailyMotivation(models.Model):
         return f"{self.user.get_full_name()} - {self.created_at.strftime('%d.%m.%Y %H:%M')}"
     
     def is_expired(self):
-        """
-        Motivatsiya eskirganmi?
-        
-        ✅ TO'G'RILANGAN: None check qo'shildi
-        """
-        if not self.expires_at:  # ← MUHIM!
+        """Motivatsiya eskirganmi?"""
+        if not self.expires_at:
             return True
-        
         return timezone.now() >= self.expires_at
     
     def save(self, *args, **kwargs):
-        """
-        Yangi saqlanayotganda expires_at ni set qilish
-        
-        ✅ TO'G'RILANGAN: None check qo'shildi
-        """
-        if not self.expires_at:  # ← MUHIM!
+        """Yangi saqlanayotganda expires_at ni set qilish"""
+        if not self.expires_at:
             self.expires_at = timezone.now() + timedelta(hours=5)
-        
         super().save(*args, **kwargs)
-
-
-
 
 
 class UserStory(models.Model):
     """
     Kunlik User Story (Rasm + AI Tavsiya)
+    
+    ✅ ADMIN PANEL DA KO'RINADI
     
     User har kuni 1 ta rasm yuklaydi.
     AI rasm haqida shaxsiy tavsiya beradi.
@@ -331,7 +369,9 @@ class UserStory(models.Model):
     
     expires_at = models.DateTimeField(
         verbose_name="Tugash vaqti",
-        help_text="24 soatdan keyin"
+        help_text="24 soatdan keyin",
+        blank=True,
+        null=True
     )
     
     class Meta:
@@ -341,18 +381,22 @@ class UserStory(models.Model):
         indexes = [
             models.Index(fields=['user', '-created_at']),
             models.Index(fields=['user', 'is_active']),
+            models.Index(fields=['expires_at']),
         ]
     
     def __str__(self):
-        return f"{self.user.get_full_name()} - {self.created_at.strftime('%d.%m.%Y')}"
+        status = "🟢" if self.is_active else "⚪"
+        return f"{status} {self.user.get_full_name()} - {self.created_at.strftime('%d.%m.%Y %H:%M')}"
     
     def is_expired(self):
         """24 soat o'tdimi?"""
+        if not self.expires_at:
+            return False
         return timezone.now() >= self.expires_at
     
     def save(self, *args, **kwargs):
         """Yangi yaratilganda expires_at ni set qilish"""
-        if not self.expires_at:
+        if not self.pk and not self.expires_at:
             self.expires_at = timezone.now() + timedelta(hours=24)
         super().save(*args, **kwargs)
     
@@ -364,5 +408,11 @@ class UserStory(models.Model):
             return True
         return False
     
-
-    
+    @property
+    def time_remaining_hours(self):
+        """Qolgan soatlar"""
+        if not self.expires_at or self.is_expired():
+            return 0
+        
+        remaining = self.expires_at - timezone.now()
+        return round(remaining.total_seconds() / 3600, 1)

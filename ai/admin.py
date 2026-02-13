@@ -1,9 +1,9 @@
 # ============================================
-# ai/admin.py - PROFESSIONAL ADMIN PANEL
+# ai/admin.py - COMPLETE ADMIN (FIXED!)
 # ============================================
 from django.contrib import admin
 from django.utils.html import format_html
-from .models import Category, Conversation, Message, MessageImage, DailyMotivation  
+from .models import Category, Conversation, Message, MessageImage, DailyMotivation, UserStory
 from django.utils import timezone
 from datetime import timedelta
 
@@ -172,6 +172,7 @@ class ConversationAdmin(admin.ModelAdmin):
         'title_short',
         'message_count_display',
         'is_active_display',
+        'time_remaining_display',
         'created_at_display',
     )
     
@@ -179,7 +180,7 @@ class ConversationAdmin(admin.ModelAdmin):
     search_fields = ('user__phone_number', 'user__first_name', 'title')
     ordering = ('-updated_at',)
     
-    readonly_fields = ('created_at', 'updated_at')
+    readonly_fields = ('created_at', 'updated_at', 'expires_at', 'time_left')
     inlines = [MessageInline]
     
     fieldsets = (
@@ -187,7 +188,7 @@ class ConversationAdmin(admin.ModelAdmin):
             'fields': ('user', 'category', 'title', 'is_active'),
         }),
         ('📅 Vaqt', {
-            'fields': ('created_at', 'updated_at'),
+            'fields': ('created_at', 'updated_at', 'expires_at', 'time_left'),
         }),
     )
     
@@ -226,16 +227,59 @@ class ConversationAdmin(admin.ModelAdmin):
     message_count_display.short_description = '💬'
     
     def is_active_display(self, obj):
-        if obj.is_active:
+        if obj.is_active and not obj.is_expired():
             return format_html(
                 '<span style="color: #28a745;">{text}</span>',
                 text='✅ Faol'
+            )
+        elif obj.is_expired():
+            return format_html(
+                '<span style="color: #fd7e14;">{text}</span>',
+                text='⏰ Tugagan'
             )
         return format_html(
             '<span style="color: #999;">{text}</span>',
             text='📦 Arxiv'
         )
     is_active_display.short_description = 'Status'
+    
+    def time_remaining_display(self, obj):
+        """Qolgan vaqt (list)"""
+        if not obj.is_active:
+            return '—'
+        
+        if obj.is_expired():
+            return format_html('<span style="color: #dc3545;">❌</span>')
+        
+        minutes = obj.time_remaining_minutes
+        if minutes > 60:
+            hours = minutes / 60
+            return format_html('<span style="color: #28a745;">%.1f h</span>' % hours)
+        else:
+            return format_html('<span style="color: #fd7e14;">%d m</span>' % minutes)
+    time_remaining_display.short_description = '⏰'
+    
+    def time_left(self, obj):
+        """Qolgan vaqt (detail)"""
+        if not obj.is_active:
+            return format_html('<span style="color: #999;">Deaktiv</span>')
+        
+        if obj.is_expired():
+            return format_html(
+                '<div style="padding: 12px; background: #ffebee; border-left: 4px solid #dc3545; border-radius: 6px;">'
+                '<span style="color: #dc3545; font-weight: bold;">❌ Muddati o\'tgan</span>'
+                '</div>'
+            )
+        
+        minutes = obj.time_remaining_minutes
+        hours = minutes / 60
+        
+        return format_html(
+            '<div style="padding: 12px; background: #e8f5e9; border-left: 4px solid #28a745; border-radius: 6px;">'
+            '<span style="color: #28a745; font-weight: bold;">🟢 %.1f soat qoldi</span>'
+            '</div>' % hours
+        )
+    time_left.short_description = '⏰ Qolgan vaqt'
     
     def created_at_display(self, obj):
         return obj.created_at.strftime('%d.%m.%Y %H:%M')
@@ -296,7 +340,7 @@ class MessageAdmin(admin.ModelAdmin):
         if count:
             return format_html(
                 '<span style="color: #fd7e14; font-weight: bold;">{text}</span>',
-                text=f'🖼️ {count}'
+                text='🖼️ %d' % count
             )
         return '—'
     image_count.short_description = '📷'
@@ -355,6 +399,10 @@ class MessageImageAdmin(admin.ModelAdmin):
     uploaded_at_display.short_description = '📅'
 
 
+# ============================================
+# DAILY MOTIVATION ADMIN
+# ============================================
+
 @admin.register(DailyMotivation)
 class DailyMotivationAdmin(admin.ModelAdmin):
     list_display = (
@@ -367,7 +415,7 @@ class DailyMotivationAdmin(admin.ModelAdmin):
     
     list_filter = ('created_at',)
     search_fields = ('user__phone_number', 'user__first_name', 'text')
-    readonly_fields = ('created_at', 'time_remaining_display')  # ← expires_at olib tashlandi
+    readonly_fields = ('created_at', 'time_remaining_display')
     ordering = ('-created_at',)
     
     fieldsets = (
@@ -378,7 +426,7 @@ class DailyMotivationAdmin(admin.ModelAdmin):
             'fields': ('text',)
         }),
         ('⏰ Vaqt', {
-            'fields': ('created_at', 'expires_at', 'time_remaining_display')  # ← expires_at qo'shildi
+            'fields': ('created_at', 'expires_at', 'time_remaining_display')
         }),
     )
     
@@ -401,7 +449,7 @@ class DailyMotivationAdmin(admin.ModelAdmin):
     created_at_display.short_description = '📅 Yaratilgan'
     
     def expires_at_display(self, obj):
-        if not obj.expires_at:  # ← None check
+        if not obj.expires_at:
             return format_html('<span style="color: #999;">—</span>')
         return obj.expires_at.strftime('%d.%m.%Y %H:%M')
     expires_at_display.short_description = '⏰ Tugash'
@@ -420,23 +468,236 @@ class DailyMotivationAdmin(admin.ModelAdmin):
     
     def time_remaining_display(self, obj):
         """Qolgan vaqt"""
-        if not obj.expires_at:  # ← None check
+        if not obj.expires_at:
             return format_html('<span style="color: #999;">Belgilanmagan</span>')
         
         if obj.is_expired():
-            return format_html(
-                '<span style="color: #dc3545;">Tugagan</span>'
-            )
+            return format_html('<span style="color: #dc3545;">Tugagan</span>')
         
         remaining = obj.expires_at - timezone.now()
         hours = int(remaining.total_seconds() / 3600)
         minutes = int((remaining.total_seconds() % 3600) / 60)
         
         return format_html(
-            '<span style="color: #28a745; font-weight: bold;">{hours} soat {minutes} daqiqa</span>',
-            hours=hours,
-            minutes=minutes
+            '<span style="color: #28a745; font-weight: bold;">%d soat %d daqiqa</span>' % (hours, minutes)
         )
     time_remaining_display.short_description = '⏳ Qolgan vaqt'
 
 
+# ============================================
+# USER STORY ADMIN (YANGI!)
+# ============================================
+
+@admin.register(UserStory)
+class UserStoryAdmin(admin.ModelAdmin):
+    """
+    ✅ PROFESSIONAL USER STORY ADMIN
+    """
+    
+    list_display = (
+        'id',
+        'status_icon',
+        'user_display',
+        'image_preview',
+        'ai_response_preview',
+        'time_remaining_display',
+        'created_at_display',
+    )
+    
+    list_filter = ('is_active', 'created_at')
+    search_fields = ('user__phone_number', 'user__first_name', 'user__last_name', 'ai_response')
+    ordering = ('-created_at',)
+    
+    readonly_fields = ('image_preview_large', 'ai_response_formatted', 'created_at', 'expires_at', 'time_left')
+    
+    fieldsets = (
+        ('👤 Foydalanuvchi', {
+            'fields': ('user', 'created_at')
+        }),
+        ('📸 Story Rasm', {
+            'fields': ('image', 'image_preview_large', 'is_active')
+        }),
+        ('🤖 AI Tahlili', {
+            'fields': ('ai_response_formatted',)
+        }),
+        ('⏰ Vaqt', {
+            'fields': ('expires_at', 'time_left')
+        }),
+    )
+    
+    actions = ['deactivate_stories', 'activate_stories']
+    
+    # ========================================
+    # LIST DISPLAY METHODS
+    # ========================================
+    
+    def status_icon(self, obj):
+        """Status belgisi"""
+        if obj.is_active and not obj.is_expired():
+            return format_html('<span style="font-size: 18px;">🟢</span>')
+        return format_html('<span style="font-size: 18px;">⚪</span>')
+    status_icon.short_description = '●'
+    
+    def user_display(self, obj):
+        """User ma'lumoti"""
+        return format_html(
+            '<strong>{name}</strong><br><small style="color: #666;">{phone}</small>',
+            name=obj.user.get_full_name(),
+            phone=obj.user.phone_number or obj.user.email
+        )
+    user_display.short_description = '👤 User'
+    
+    def image_preview(self, obj):
+        """Kichik rasm (list)"""
+        if obj.image:
+            return format_html(
+                '<img src="{url}" width="60" height="60" '
+                'style="border-radius: 8px; object-fit: cover; border: 2px solid #ddd;" />',
+                url=obj.image.url
+            )
+        return '—'
+    image_preview.short_description = '📸'
+    
+    def image_preview_large(self, obj):
+        """Katta rasm (detail)"""
+        if obj.image:
+            return format_html(
+                '<div style="text-align: center; padding: 20px; background: #f8f9fa; border-radius: 10px;">'
+                '<img src="{url}" style="max-width: 500px; max-height: 500px; border-radius: 15px; '
+                'box-shadow: 0 4px 12px rgba(0,0,0,0.15);" />'
+                '</div>',
+                url=obj.image.url
+            )
+        return '—'
+    image_preview_large.short_description = '📸 Story Rasm'
+    
+    def ai_response_preview(self, obj):
+        """AI javob qisqacha (list)"""
+        if obj.ai_response:
+            text = obj.ai_response[:80]
+            if len(obj.ai_response) > 80:
+                text += '...'
+            return format_html(
+                '<div style="max-width: 300px; font-size: 12px; line-height: 1.4; color: #555;">{text}</div>',
+                text=text
+            )
+        return format_html('<span style="color: #999;">AI tahlil yo\'q</span>')
+    ai_response_preview.short_description = '🤖 AI Tavsiya'
+    
+    def ai_response_formatted(self, obj):
+        """AI javob to'liq (detail)"""
+        if not obj.ai_response:
+            return format_html('<p style="color: #999;">AI tavsiya yo\'q</p>')
+        
+        # Qatorlarni ajratish
+        lines = obj.ai_response.split('\n')
+        formatted = []
+        
+        for line in lines:
+            if not line.strip():
+                continue
+            
+            # Emoji bilan boshlanganlarni highlight qilish
+            if any(emoji in line for emoji in ['💖', '🌿', '💊', '🚶', '🎯', '✨', '💪']):
+                formatted.append(
+                    '<div style="padding: 12px; margin: 8px 0; background: linear-gradient(to right, #f0f8ff, #e6f7ff); '
+                    'border-left: 4px solid #4CAF50; border-radius: 6px;">'
+                    '<strong style="font-size: 14px; color: #333;">' + line + '</strong>'
+                    '</div>'
+                )
+            else:
+                formatted.append(
+                    '<p style="margin: 6px 0; padding-left: 16px; font-size: 13px; color: #555; line-height: 1.6;">' 
+                    + line + 
+                    '</p>'
+                )
+        
+        return format_html(
+            '<div style="background: white; padding: 24px; border-radius: 12px; border: 1px solid #e0e0e0; '
+            'box-shadow: 0 2px 8px rgba(0,0,0,0.05);">'
+            '<h3 style="color: #4CAF50; margin: 0 0 16px 0; font-size: 16px; font-weight: 600;">'
+            '🤖 AI Tahlili va Tavsiyalar</h3>'
+            '{content}'
+            '</div>',
+            content=''.join(formatted)
+        )
+    ai_response_formatted.short_description = '🤖 AI Tavsiyasi (To\'liq)'
+    
+    def time_remaining_display(self, obj):
+        """Qolgan vaqt (list)"""
+        if not obj.is_active:
+            return format_html('<span style="color: #999;">⚪</span>')
+        
+        if obj.is_expired():
+            return format_html('<span style="color: #dc3545;">❌</span>')
+        
+        hours = obj.time_remaining_hours
+        
+        if hours > 12:
+            return format_html('<span style="color: #28a745;">🟢 %.1fh</span>' % hours)
+        elif hours > 6:
+            return format_html('<span style="color: #fd7e14;">🟡 %.1fh</span>' % hours)
+        else:
+            return format_html('<span style="color: #dc3545;">🔴 %.1fh</span>' % hours)
+    time_remaining_display.short_description = '⏰'
+    
+    def time_left(self, obj):
+        """Qolgan vaqt (detail)"""
+        if not obj.is_active:
+            return format_html('<span style="color: #999; font-size: 14px;">⚪ Deaktiv</span>')
+        
+        if obj.is_expired():
+            return format_html(
+                '<div style="padding: 12px; background: #ffebee; border-left: 4px solid #dc3545; border-radius: 6px;">'
+                '<span style="color: #dc3545; font-weight: bold; font-size: 14px;">❌ Muddati o\'tgan</span>'
+                '</div>'
+            )
+        
+        hours = obj.time_remaining_hours
+        
+        if hours > 12:
+            bg = '#e8f5e9'
+            border = '#28a745'
+            color = '#28a745'
+            icon = '🟢'
+            status = 'Faol'
+        elif hours > 6:
+            bg = '#fff3e0'
+            border = '#fd7e14'
+            color = '#fd7e14'
+            icon = '🟡'
+            status = 'Tez tugaydi'
+        else:
+            bg = '#ffebee'
+            border = '#dc3545'
+            color = '#dc3545'
+            icon = '🔴'
+            status = 'Oz qoldi'
+        
+        return format_html(
+            '<div style="padding: 12px; background: %s; border-left: 4px solid %s; border-radius: 6px;">'
+            '<span style="color: %s; font-weight: bold; font-size: 14px;">%s %s - %.1f soat</span>'
+            '</div>' % (bg, border, color, icon, status, hours)
+        )
+    time_left.short_description = '⏰ Qolgan vaqt'
+    
+    def created_at_display(self, obj):
+        """Yaratilgan vaqt"""
+        return obj.created_at.strftime('%d.%m.%Y %H:%M')
+    created_at_display.short_description = '📅'
+    
+    # ========================================
+    # ACTIONS
+    # ========================================
+    
+    def deactivate_stories(self, request, queryset):
+        """Storylarni deaktivatsiya qilish"""
+        count = queryset.update(is_active=False)
+        self.message_user(request, '%d ta story deaktivatsiya qilindi.' % count)
+    deactivate_stories.short_description = "Tanlangan storylarni deaktivatsiya qilish"
+    
+    def activate_stories(self, request, queryset):
+        """Storylarni aktivatsiya qilish"""
+        count = queryset.update(is_active=True)
+        self.message_user(request, '%d ta story aktivatsiya qilindi.' % count)
+    activate_stories.short_description = "Tanlangan storylarni aktivatsiya qilish"

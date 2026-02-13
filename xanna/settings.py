@@ -82,13 +82,18 @@ SITE_URL = "https://xannaofficial.uz"  # Productionda o'zgartiring
 # GROQ API (BEPUL!)
 
 # GROQ API
+# ==========================================
+# AI CONFIGURATION
+# ==========================================
+
+# GROQ (text chat)
+# GROQ (text chat)
 GROQ_API_KEY = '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'
-
-# VISION MODEL (Rasm uchun)
-GROQ_VISION_MODEL = 'llama-3.2-90b-vision-preview'  # ← MUHIM!
-
-# TEXT MODEL (Oddiy chat uchun)
 GROQ_TEXT_MODEL = 'llama-3.3-70b-versatile'
+
+# ✅ GOOGLE GEMINI (vision) - YANGI KEY!
+GOOGLE_API_KEY = 'AIzaSyAAUM-4UffilPEQ5W8yyK9oy-Kkh77fFtg'
+
 # Boshqa modellar:
 # 'llama-3.3-70b-versatile'  - Eng yaxshi (tavsiya etiladi)
 # 'llama-3.1-70b-versatile'  - Tez va yaxshi

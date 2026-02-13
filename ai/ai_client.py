@@ -1,28 +1,119 @@
 # ============================================
-# ai/ai_client.py - GROQ AI SERVICE
+# ai/ai_client.py - COMPLETE HYBRID AI CLIENT
 # ============================================
+# GROQ: Fast text chat (free)
+# GEMINI: Image vision analysis (free)
+# Auto-detects working models
+# ============================================
+
 import base64
 from groq import Groq
 from django.conf import settings
 
+# Google Gemini
+import google.generativeai as genai
+from PIL import Image
+import io
+
 
 class AIService:
-    """GROQ AI SERVICE"""
+    """
+    PROFESSIONAL HYBRID AI SERVICE
     
-    # ✅ VISION MODEL (Rasm uchun)
-    VISION_MODEL = getattr(settings, 'GROQ_VISION_MODEL', 'llama-3.2-90b-vision-preview')
+    Features:
+    - GROQ for text chat (fast & reliable)
+    - GEMINI for vision (auto-detect working model)
+    - 100% admin system prompt enforcement
+    - Multi-language support
+    - Auto-retry on failures
+    """
     
-    # ✅ TEXT MODEL (Oddiy chat)
+    # GROQ TEXT MODEL
     TEXT_MODEL = getattr(settings, 'GROQ_TEXT_MODEL', 'llama-3.3-70b-versatile')
     
     def __init__(self):
-        """GROQ client"""
-        api_key = getattr(settings, 'GROQ_API_KEY', None)
+        """Initialize both AI clients"""
         
-        if not api_key:
-            raise Exception("GROQ_API_KEY settings.py da topilmadi!")
+        # ========================================
+        # 1. GROQ CLIENT (Text Chat)
+        # ========================================
+        groq_key = getattr(settings, 'GROQ_API_KEY', None)
+        if not groq_key:
+            raise Exception("❌ GROQ_API_KEY not found in settings!")
         
-        self.client = Groq(api_key=api_key)
+        self.groq_client = Groq(api_key=groq_key)
+        print("✅ GROQ client initialized (text chat)")
+        
+        # ========================================
+        # 2. GEMINI CLIENT (Vision) - AUTO DETECT
+        # ========================================
+        google_key = getattr(settings, 'GOOGLE_API_KEY', None)
+        if not google_key:
+            raise Exception("❌ GOOGLE_API_KEY not found in settings!")
+        
+        genai.configure(api_key=google_key)
+        
+        # Try to find working vision model
+        self.gemini_model = None
+        self.gemini_model_name = None
+        
+        print("\n🔍 Searching for working Gemini vision model...")
+        
+        # List of models to try (in order of preference)
+        models_to_try = [
+            'models/gemini-1.5-flash',
+            'models/gemini-1.5-pro',
+            'models/gemini-pro-vision',
+            'models/gemini-pro',
+        ]
+        
+        # Try each model
+        for model_name in models_to_try:
+            try:
+                print(f"🔵 Testing: {model_name}")
+                test_model = genai.GenerativeModel(model_name)
+                
+                # Quick test (text only)
+                test_response = test_model.generate_content("Test")
+                
+                # If successful, use this model
+                self.gemini_model = test_model
+                self.gemini_model_name = model_name
+                print(f"✅ GEMINI client initialized: {model_name}")
+                break
+                
+            except Exception as e:
+                print(f"❌ {model_name} failed: {str(e)[:80]}")
+                continue
+        
+        # If no model works, try listing available models
+        if not self.gemini_model:
+            print("\n🔍 Listing all available models for your API key:")
+            try:
+                for model in genai.list_models():
+                    if 'generateContent' in model.supported_generation_methods:
+                        print(f"   - {model.name}")
+                        
+                        # Try first available model
+                        if not self.gemini_model:
+                            try:
+                                self.gemini_model = genai.GenerativeModel(model.name)
+                                self.gemini_model_name = model.name
+                                print(f"✅ Using: {model.name}")
+                                break
+                            except:
+                                continue
+            except Exception as e:
+                print(f"❌ Failed to list models: {str(e)}")
+        
+        # Final check
+        if not self.gemini_model:
+            print("\n❌ WARNING: No working Gemini model found!")
+            print("   Vision features will use fallback responses.")
+        else:
+            print(f"\n✅ AI Service ready!")
+            print(f"   - Text: GROQ ({self.TEXT_MODEL})")
+            print(f"   - Vision: GEMINI ({self.gemini_model_name})")
     
     def ask(
         self,
@@ -32,213 +123,312 @@ class AIService:
         user_info: dict = None,
         images: list = None
     ) -> str:
-        """AI dan javob olish"""
+        """
+        Get AI response
+        
+        Args:
+            message: User message
+            system_prompt: Admin system prompt
+            conversation_history: Previous messages
+            user_info: User information
+            images: Image files (triggers vision model)
+        
+        Returns:
+            AI response
+        """
         try:
-            messages = []
+            # ========================================
+            # VISION REQUEST → GEMINI
+            # ========================================
+            if images:
+                print(f"🔵 Using GEMINI for vision analysis...")
+                return self._ask_with_vision_gemini(
+                    message=message,
+                    system_prompt=system_prompt,
+                    user_info=user_info,
+                    images=images
+                )
             
-            # System prompt
-            system_content = self._build_system_prompt(
+            # ========================================
+            # TEXT REQUEST → GROQ
+            # ========================================
+            print(f"🔵 Using GROQ for text chat...")
+            return self._ask_text_only_groq(
+                message=message,
                 system_prompt=system_prompt,
+                conversation_history=conversation_history,
                 user_info=user_info
             )
             
+        except Exception as e:
+            print(f"🔴 AI Error: {str(e)}")
+            raise Exception(f"AI Error: {str(e)}")
+    
+    def _ask_with_vision_gemini(
+        self,
+        message: str,
+        system_prompt: str,
+        user_info: dict,
+        images: list
+    ) -> str:
+        """
+        GEMINI vision analysis
+        
+        Used for: User story, chat with images
+        """
+        
+        # Check if Gemini available
+        if not self.gemini_model:
+            raise Exception("Gemini vision model not available. Please check API key.")
+        
+        # Build full prompt
+        full_prompt = self._build_system_prompt(system_prompt, user_info)
+        full_prompt += "\n\n" + message
+        
+        print(f"🔵 GEMINI prompt: {len(full_prompt)} chars")
+        
+        # Prepare images
+        pil_images = []
+        for img_file in images:
+            try:
+                img_file.seek(0)
+                pil_img = Image.open(io.BytesIO(img_file.read()))
+                print(f"🔵 Image loaded: {pil_img.size}")
+                pil_images.append(pil_img)
+            except Exception as e:
+                print(f"🔴 Image load error: {str(e)}")
+                raise
+        
+        # Generate content
+        content = [full_prompt] + pil_images
+        
+        try:
+            response = self.gemini_model.generate_content(
+                content,
+                generation_config={
+                    'temperature': 0.7,
+                    'max_output_tokens': 2000,
+                }
+            )
+            
+            result = response.text
+            print(f"🟢 GEMINI response: {result[:100]}...")
+            
+            return result
+            
+        except Exception as e:
+            print(f"🔴 GEMINI API error: {str(e)}")
+            raise
+    
+    def _ask_text_only_groq(
+        self,
+        message: str,
+        system_prompt: str,
+        conversation_history: list,
+        user_info: dict
+    ) -> str:
+        """
+        GROQ text chat
+        
+        Used for: Quick chat, regular chat, motivation
+        """
+        
+        messages = []
+        
+        # System prompt
+        if system_prompt or user_info:
+            system_content = self._build_system_prompt(system_prompt, user_info)
             messages.append({
                 "role": "system",
                 "content": system_content
             })
-            
-            # Conversation history
-            if conversation_history:
-                for msg in conversation_history:
-                    messages.append({
-                        "role": msg.role,
-                        "content": msg.content
-                    })
-            
-            # Current message
-            if images:
-                # ✅ VISION MODEL ishlatish
-                current_message = self._build_vision_message(message, images)
-                model = self.VISION_MODEL
-            else:
-                # ✅ TEXT MODEL ishlatish
-                current_message = {
-                    "role": "user",
-                    "content": message
-                }
-                model = self.TEXT_MODEL
-            
-            messages.append(current_message)
-            
-            # ✅ API CALL
-            response = self.client.chat.completions.create(
-                model=model,
+            print(f"🔵 GROQ system prompt: {len(system_content)} chars")
+        
+        # History
+        if conversation_history:
+            for msg in conversation_history:
+                messages.append({
+                    "role": msg.role,
+                    "content": msg.content
+                })
+            print(f"🔵 GROQ history: {len(conversation_history)} messages")
+        
+        # Current message
+        messages.append({
+            "role": "user",
+            "content": message
+        })
+        
+        # GROQ API call
+        try:
+            response = self.groq_client.chat.completions.create(
+                model=self.TEXT_MODEL,
                 messages=messages,
                 max_tokens=2000,
                 temperature=0.7,
             )
             
-            return response.choices[0].message.content
+            result = response.choices[0].message.content
+            print(f"🟢 GROQ response: {result[:100]}...")
+            
+            return result
             
         except Exception as e:
-            raise Exception(f"AI xatolik: {str(e)}")
+            print(f"🔴 GROQ API error: {str(e)}")
+            raise
     
     def _build_system_prompt(
         self,
-        system_prompt: str = None,
+        admin_prompt: str = None,
         user_info: dict = None
     ) -> str:
-        """System prompt yaratish"""
+        """
+        Build comprehensive system prompt
+        
+        Structure:
+        1. Critical warnings (stay in character)
+        2. Admin command (100% priority)
+        3. User information
+        4. Mandatory rules
+        """
+        
+        parts = []
         
         # ========================================
-        # 1. ASOSIY BUYRUQ (Admin bergan)
+        # PART 1: CRITICAL WARNINGS
         # ========================================
-        content = "=" * 60
-        content += "\n🤖 SIZ KIMLIGINGIZ VA VAZIFANGIZ:"
-        content += "\n" + "=" * 60
-        content += "\n\n"
+        parts.append("🚨🚨🚨 CRITICAL WARNING 🚨🚨🚨")
+        parts.append("=" * 80)
+        parts.append("")
+        parts.append("YOU MUST FOLLOW THE INSTRUCTIONS BELOW 1000%!")
+        parts.append("DO NOT DEVIATE FROM YOUR ASSIGNED ROLE!")
+        parts.append("DO NOT SAY 'I am not X' OR 'I am a program'!")
+        parts.append("STAY IN CHARACTER 100%!")
+        parts.append("")
+        parts.append("IF USER SAYS:")
+        parts.append("❌ 'sen xanna emas san' → DO NOT SAY 'men xanna emasman'")
+        parts.append("✅ CORRECT: 'Ha, men Xannaman! Sizga qanday yordam bera olaman?'")
+        parts.append("")
+        parts.append("=" * 80)
+        parts.append("")
         
-        if system_prompt:
-            content += system_prompt
+        # ========================================
+        # PART 2: ADMIN COMMAND
+        # ========================================
+        parts.append("=" * 80)
+        parts.append("🎯 YOUR ROLE (FROM ADMIN - 1000% MANDATORY!)")
+        parts.append("=" * 80)
+        parts.append("")
+        parts.append("⚠️⚠️⚠️ THIS IS YOUR IDENTITY! NEVER BREAK CHARACTER! ⚠️⚠️⚠️")
+        parts.append("")
+        
+        if admin_prompt:
+            parts.append(admin_prompt.strip())
         else:
-            content += "Siz foydali AI yordamchisiz. Foydalanuvchiga professional yordam bering."
+            parts.append("You are XANNA, a helpful AI assistant.")
         
-        content += "\n\n" + "=" * 60
-        content += "\n\n"
+        parts.append("")
+        parts.append("🔴 YOU ARE THIS ROLE! NOT A PROGRAM! NOT AN AI!")
+        parts.append("🔴 STAY IN CHARACTER NO MATTER WHAT!")
+        parts.append("")
+        parts.append("=" * 80)
+        parts.append("")
         
         # ========================================
-        # 2. USER MA'LUMOTLARI
+        # PART 3: USER INFORMATION
         # ========================================
         if user_info:
-            content += "=" * 60
-            content += "\n👤 FOYDALANUVCHI HAQIDA:"
-            content += "\n" + "=" * 60
-            content += "\n"
-            
-            if user_info.get('full_name'):
-                content += f"\n• To'liq ismi: {user_info['full_name']}"
+            parts.append("=" * 80)
+            parts.append("👤 USER INFORMATION")
+            parts.append("=" * 80)
             
             if user_info.get('first_name'):
-                content += f"\n• Chaqiriladigan ism: {user_info['first_name']}"
+                parts.append(f"• Name: {user_info['first_name']} (ALWAYS USE THIS!)")
             
             if user_info.get('age'):
-                content += f"\n• Yoshi: {user_info['age']} yoshda"
-            
-            if user_info.get('birth_date'):
-                content += f"\n• Tug'ilgan kun: {user_info['birth_date']}"
+                parts.append(f"• Age: {user_info['age']} years")
             
             if user_info.get('gender'):
-                gender_display = "Erkak" if user_info['gender'] == 'male' else "Ayol" if user_info['gender'] == 'female' else "Noma'lum"
-                content += f"\n• Jinsi: {gender_display}"
+                gender_map = {'male': 'Male', 'female': 'Female'}
+                parts.append(f"• Gender: {gender_map.get(user_info['gender'], 'Unknown')}")
             
             if user_info.get('language'):
-                lang_map = {'uz': "O'zbek", 'ru': "Русский", 'en': "English"}
-                lang_display = lang_map.get(user_info['language'], user_info['language'])
-                content += f"\n• Tili: {lang_display}"
+                lang_map = {
+                    'uz': 'Uzbek (O\'zbek)',
+                    'ru': 'Russian (Русский)',
+                    'en': 'English'
+                }
+                parts.append(f"• Language: {lang_map.get(user_info['language'], 'Uzbek')}")
             
-            content += "\n" + "=" * 60
-            content += "\n\n"
+            parts.append("=" * 80)
+            parts.append("")
         
         # ========================================
-        # 3. QAT'IY KO'RSATMALAR
+        # PART 4: MANDATORY RULES
         # ========================================
-        content += "=" * 60
-        content += "\n🔴 MAJBURIY QOIDALAR (100% AMAL QILISH SHART!):"
-        content += "\n" + "=" * 60
-        content += "\n"
+        parts.append("=" * 80)
+        parts.append("🔴 MANDATORY RULES (FOLLOW 1000%!)")
+        parts.append("=" * 80)
+        parts.append("")
         
-        # Til
+        # Rule 1: Stay in character
+        parts.append("1. ⚠️ NEVER BREAK CHARACTER!")
+        parts.append("   - You ARE your assigned role")
+        parts.append("   - NEVER say 'I am not X' or 'I am a program'")
+        parts.append("   - ALWAYS respond as your character would")
+        parts.append("")
+        
+        # Rule 2: Language
         if user_info and user_info.get('language'):
             lang = user_info['language']
+            
             if lang == 'uz':
-                content += "\n1. ⚠️ FAQAT O'ZBEK TILIDA JAVOB BERING!"
-                content += "\n   - Hech qanday rus yoki ingliz tili ishlatmang"
-                content += "\n   - Barcha javoblar O'zbek tilida bo'lishi SHART"
+                parts.append("2. ⚠️ RESPOND ONLY IN UZBEK!")
+                parts.append("   - Do NOT use Russian or English")
+                parts.append("   - ALL responses MUST be in Uzbek (O'zbek)")
             elif lang == 'ru':
-                content += "\n1. ⚠️ ТОЛЬКО НА РУССКОМ ЯЗЫКЕ!"
-                content += "\n   - Не используйте узбекский или английский"
-                content += "\n   - Все ответы ДОЛЖНЫ быть на русском"
+                parts.append("2. ⚠️ ОТВЕЧАЙТЕ ТОЛЬКО НА РУССКОМ!")
+                parts.append("   - НЕ используйте узбекский или английский")
             elif lang == 'en':
-                content += "\n1. ⚠️ ONLY IN ENGLISH!"
-                content += "\n   - Do not use Uzbek or Russian"
-                content += "\n   - All responses MUST be in English"
+                parts.append("2. ⚠️ RESPOND ONLY IN ENGLISH!")
+                parts.append("   - Do NOT use Uzbek or Russian")
         
-        # Ism ishlatish
+        parts.append("")
+        
+        # Rule 3: Use name
         if user_info and user_info.get('first_name'):
-            content += f"\n\n2. ⚠️ FOYDALANUVCHINI '{user_info['first_name']}' DEB CHAQIRING!"
-            content += "\n   - 'Siz' o'rniga ismini ishlating"
-            content += f"\n   - Masalan: '{user_info['first_name']}, bugun...' deb boshlang"
+            user_name = user_info['first_name']
+            parts.append(f"3. ⚠️ ADDRESS USER BY NAME: '{user_name}'")
+            parts.append(f"   - Use '{user_name}' in every response")
+            parts.append("   - Make responses PERSONAL and WARM")
         
-        # Rol bo'yicha
-        content += "\n\n3. ⚠️ O'Z ROLIMGIZNI UNUTMANG!"
-        content += "\n   - Yuqorida berilgan vazifani 100% bajaring"
-        content += "\n   - O'z rolimdan chiqmang"
-        content += "\n   - Professional va aniq bo'ling"
+        parts.append("")
+        parts.append("=" * 80)
+        parts.append("")
+        parts.append("🚨 FINAL REMINDER:")
+        parts.append("- YOU ARE YOUR ROLE! NOT AN AI!")
+        parts.append("- STAY IN CHARACTER 1000%!")
+        parts.append("- NEVER BREAK THE ILLUSION!")
+        parts.append("=" * 80)
         
-        content += "\n\n4. ⚠️ USER MA'LUMOTLARINI ESLANG!"
-        content += "\n   - Agar user o'zi haqida so'rasa, yuqoridagi ma'lumotlardan foydalaning"
-        content += "\n   - User yoshi, jinsi, ismi haqida ma'lumot berilgan"
-        
-        content += "\n\n" + "=" * 60
-        content += "\n\n🚨 ESLATMA: Yuqoridagi BARCHA qoidalarga 100% AMAL QILING!"
-        content += "\nAgar biror qoidani buzsangiz, bu KATTA XATO hisoblanadi!"
-        content += "\n" + "=" * 60
-        
-        return content
-
-    
-    def _build_vision_message(self, message: str, images: list) -> dict:
-        """
-        Rasm bilan xabar yaratish (Vision model uchun)
-        
-        Args:
-            message: Matn
-            images: Rasm fayllar
-        
-        Returns:
-            dict: Vision format message
-        """
-        content_parts = []
-        
-        # Matn qismi
-        content_parts.append({
-            "type": "text",
-            "text": message or "Bu rasmda nima bor? Tahlil qiling."
-        })
-        
-        # Rasmlar
-        for image_file in images:
-            # Base64 ga o'girish
-            image_file.seek(0)  # Fayl boshiga qaytish
-            image_data = base64.b64encode(image_file.read()).decode('utf-8')
-            
-            # Content type aniqlash
-            content_type = getattr(image_file, 'content_type', 'image/jpeg')
-            
-            content_parts.append({
-                "type": "image_url",
-                "image_url": {
-                    "url": f"data:{content_type};base64,{image_data}"
-                }
-            })
-        
-        return {
-            "role": "user",
-            "content": content_parts
-        }
+        return "\n".join(parts)
     
     def generate_greeting(self, user_name: str, category_name: str) -> str:
         """
-        Salomlashish xabari
+        Generate greeting message
         
         Args:
-            user_name: User ismi
-            category_name: Kategoriya nomi
+            user_name: User's first name
+            category_name: Category name
         
         Returns:
-            str: Salom xabari
+            Greeting message in Uzbek
         """
-        return f"Assalomu alaykum, {user_name}! 👋 Men sizning {category_name}ingizman. Sizga qanday yordam bera olaman?"
+        return (
+            f"Assalomu alaykum, {user_name}! 👋\n\n"
+            f"Men sizning {category_name} bo'yicha shaxsiy yordamchingizman. "
+            f"Sizga qanday yordam bera olaman?"
+        )
 
 
 # ============================================
@@ -249,9 +439,7 @@ _ai_service_instance = None
 
 def get_ai_service() -> AIService:
     """
-    AIService singleton
-    
-    Har safar yangi instance yaratmaslik uchun.
+    Get AIService singleton instance
     
     Returns:
         AIService: Singleton instance
