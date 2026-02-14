@@ -11,6 +11,10 @@ from django.utils.decorators import method_decorator
 from django.db import transaction
 from datetime import timedelta
 import logging
+from rest_framework.permissions import AllowAny
+from rest_framework_simplejwt.tokens import AccessToken
+from users.models import User
+
 
 from click_up import ClickUp
 from click_up.views import ClickWebhook
@@ -35,25 +39,44 @@ click_up = ClickUp(
 
 class ClickPayView(APIView):
     """
-    CLICK ORQALI TO'LOV
+    CLICK TO'LOV (Token via Query Param)
     
-    GET /api/click/pay/<tariff_id>/
+    GET /api/click/pay/<tariff_id>/?token=JWT_TOKEN
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
     
     def get(self, request, tariff_id):
-        user = request.user
+        # TOKEN CHECK
+        token_str = request.GET.get('token')
+        
+        if not token_str:
+            return Response({
+                'success': False,
+                'error': 'Token talab qilinadi'
+            }, status=401)
+        
+        try:
+            access_token = AccessToken(token_str)
+            user = User.objects.get(id=access_token['user_id'])
+        except Exception as e:
+            logger.error(f"[CLICK] Token error: {e}")
+            return Response({
+                'success': False,
+                'error': 'Token yaroqsiz'
+            }, status=401)
+        
+        # TARIFF
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
         
-        # Order yaratish
+        # ORDER
         order = PaymentTransaction.objects.create(
             user=user,
             tariff=tariff,
-            amount=int(tariff.price),
+            amount=int(tariff.price * 100),
             provider='click',
             status='pending'
         )
-        
+
         logger.info(f"[CLICK] Order yaratildi: {order.order_id}, User: {user.phone_number}, Amount: {order.amount}")
         
         try:

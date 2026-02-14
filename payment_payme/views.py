@@ -10,6 +10,10 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from datetime import timedelta
+from rest_framework_simplejwt.tokens import AccessToken
+from django.conf import settings
+from users.models import User
+
 import logging
 
 from payme import Payme
@@ -41,35 +45,73 @@ class PaymePayView(APIView):
     
     GET /api/payme/pay/<tariff_id>/
     """
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]  # ← Token manual check
     
     def get(self, request, tariff_id):
+        # ========================================
+        # 1. TOKEN DAN USER OLISH
+        # ========================================
+        token_str = request.GET.get('token')
+        
+        if not token_str:
+            logger.error("[PAYME] Token yo'q!")
+            return Response({
+                'success': False,
+                'error': 'Token talab qilinadi'
+            }, status=401)
+        
+        try:
+            # JWT token decode
+            access_token = AccessToken(token_str)
+            user_id = access_token['user_id']
+            
+            # User olish
+            user = User.objects.get(id=user_id)
+            logger.info(f"[PAYME] User: {user.id} - {user.get_full_name()}")
+            
+        except Exception as e:
+            logger.error(f"[PAYME] Token invalid: {e}")
+            return Response({
+                'success': False,
+                'error': 'Token yaroqsiz yoki muddati o\'tgan'
+            }, status=401)
+        
+        # ========================================
+        # 2. TARIFF CHECK
+        # ========================================
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
         
-        # ORDER YARATISH (tiyin da)
+        # ========================================
+        # 3. ORDER YARATISH
+        # ========================================
         order = PaymentTransaction.objects.create(
-            user=request.user,
+            user=user,
             tariff=tariff,
-            amount=int(tariff.price * 100),  # 47000 * 100 = 4700000 tiyin
+            amount=int(tariff.price * 100),  # tiyin
             provider='payme',
             status='pending'
         )
         
-        logger.info(f"[PAYME] Order: ID={order.order_id}, User={request.user.id}, Tariff={tariff.id}, Amount={order.amount} tiyin")
+        logger.info(
+            f"[PAYME] Order: {order.order_id}, "
+            f"User: {user.id}, "
+            f"Tariff: {tariff.name}, "
+            f"Amount: {order.amount} tiyin"
+        )
         
+        # ========================================
+        # 4. PAYME PAYMENT LINK
+        # ========================================
         try:
             site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
-            return_url = f"{site_url}"
             
-            # YANGI:
             payment_url = payme.initializer.generate_pay_link(
                 id=order.order_id,
-                amount=int(tariff.price * 100),  # 4700000 (kutubxona yana *100 = 470000000)
-                return_url=return_url
-)
+                amount=int(tariff.price * 100),
+                return_url=site_url
+            )
             
-            device = "📱 Mobil" if is_mobile(request) else "💻 Kompyuter"
-            logger.info(f"[PAYME] {device} - Redirect: {payment_url}")
+            logger.info(f"[PAYME] Redirect: {payment_url}")
             
             return redirect(payment_url)
             
@@ -82,7 +124,6 @@ class PaymePayView(APIView):
                 'success': False,
                 'error': f"To'lov tizimida xatolik: {str(e)}"
             }, status=500)
-
 
 # ============================================
 # PAYME WEBHOOK
