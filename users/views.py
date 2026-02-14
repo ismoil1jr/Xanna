@@ -29,16 +29,16 @@ from .serializers import (
 
 class RegisterAPIView(APIView):
     """
-    RO'YXATDAN O'TISH
+    RO'YXATDAN O'TISH + AUTO-LOGIN
     
     POST /api/register/
     
     Body:
     {
-        "first_name": "Ism",
-        "last_name": "Familiya",
-        "phone_number": "+998901234567",
-        "email": "email@example.com",  // ixtiyoriy
+        "first_name": "Sabina",
+        "last_name": "Muzaffarova",
+        "phone_number": "+998995554458",
+        "email": "sabi@example.com",
         "password1": "parol123",
         "password2": "parol123"
     }
@@ -48,24 +48,48 @@ class RegisterAPIView(APIView):
         "success": true,
         "message": "Ro'yxatdan o'tish muvaffaqiyatli!",
         "user": {
-            "id": 1,
-            "phone_number": "+998901234567",
-            "full_name": "Ism Familiya"
+            "id": 3,
+            "phone_number": "+998995554458",
+            "full_name": "Sabina Muzaffarova",
+            "first_name": "Sabina",
+            "last_name": "Muzaffarova"
+        },
+        "tokens": {
+            "access": "eyJhbGc...",  ← AUTO-LOGIN!
+            "refresh": "eyJhbGc..."
         }
     }
     """
+    permission_classes = [AllowAny]
+    
     def post(self, request):
+        # Validate
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        
+        # Create user
         user = serializer.save()
-
+        
+        # ✅ AUTO-LOGIN: Generate JWT tokens
+        refresh = RefreshToken.for_user(user)
+        
         return Response({
             "success": True,
             "message": "Ro'yxatdan o'tish muvaffaqiyatli!",
+            
+            # User info
             "user": {
                 "id": user.id,
                 "phone_number": user.phone_number,
-                "full_name": user.get_full_name()
+                "full_name": user.get_full_name(),
+                "first_name": user.first_name,
+                "last_name": user.last_name,
+            },
+            
+            # ✅ JWT TOKENS (No need to login!)
+            "tokens": {
+                "access": str(refresh.access_token),
+                "refresh": str(refresh)
             }
         }, status=status.HTTP_201_CREATED)
 
