@@ -223,50 +223,115 @@ class UserStorySerializer(serializers.ModelSerializer):
         return obj.is_expired()
 
 
+# ai/serializers.py
+
 class UserStoryCreateSerializer(serializers.ModelSerializer):
-    """Story yaratish"""
-    
+    """
+    Story yaratish (validation bilan)
+    """
     class Meta:
         model = UserStory
-        fields = ('image',)
+        fields = ['image']
     
     def validate_image(self, value):
-        """Rasm validatsiya"""
-        # Hajm (max 10MB)
-        if value.size > 10 * 1024 * 1024:
+        """
+        RASM VALIDATION:
+        1. Faqat rasm (video yo'q!)
+        2. Max 5MB
+        3. Faqat JPG, PNG, WEBP
+        """
+        if not value:
             raise serializers.ValidationError(
-                "Rasm hajmi 10MB dan oshmasligi kerak"
+                "Rasm yuklanishi shart"
             )
         
-        # Format
-        allowed_types = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp']
+        # ========================================
+        # 1. VIDEO CHECK (REJECT!)
+        # ========================================
+        # Video MIME types
+        video_types = [
+            'video/mp4',
+            'video/mpeg',
+            'video/quicktime',  # .mov
+            'video/x-msvideo',  # .avi
+            'video/x-matroska', # .mkv
+            'video/webm',
+            'video/3gpp',
+            'video/x-flv',
+        ]
+        
+        if value.content_type in video_types:
+            raise serializers.ValidationError(
+                "❌ Video yuklash mumkin emas! Faqat rasm (JPG, PNG, WEBP) qabul qilinadi."
+            )
+        
+        # Video extension check (backup)
+        video_extensions = ['.mp4', '.mov', '.avi', '.mkv', '.webm', '.3gp', '.flv', '.mpeg']
+        if any(value.name.lower().endswith(ext) for ext in video_extensions):
+            raise serializers.ValidationError(
+                "❌ Video format! Faqat rasm yuklang (JPG, PNG, WEBP)"
+            )
+        
+        # ========================================
+        # 2. SIZE CHECK (MAX 5MB)
+        # ========================================
+        max_size = 5 * 1024 * 1024  # 5MB in bytes
+        
+        if value.size > max_size:
+            size_mb = value.size / (1024 * 1024)
+            raise serializers.ValidationError(
+                f"❌ Rasm hajmi juda katta: {size_mb:.1f}MB. "
+                f"Maksimal: 5MB"
+            )
+        
+        # ========================================
+        # 3. FORMAT CHECK (FAQAT RASM!)
+        # ========================================
+        allowed_types = [
+            'image/jpeg',
+            'image/jpg',
+            'image/png',
+            'image/webp',
+        ]
+        
         if value.content_type not in allowed_types:
             raise serializers.ValidationError(
-                "Faqat JPG, PNG, WEBP formatlar qabul qilinadi"
+                f"❌ Noto'g'ri format: {value.content_type}. "
+                f"Faqat JPG, PNG, WEBP qabul qilinadi."
+            )
+        
+        # Extension check (backup)
+        allowed_extensions = ['.jpg', '.jpeg', '.png', '.webp']
+        if not any(value.name.lower().endswith(ext) for ext in allowed_extensions):
+            raise serializers.ValidationError(
+                "❌ Faqat .jpg, .png, .webp formatlar qabul qilinadi"
             )
         
         return value
     
     def validate(self, attrs):
-        """Kunlik limit tekshirish"""
+        """Extra validation"""
         user = self.context['request'].user
         
-        # Bugun allaqachon yuklangan story bormi?
-        today_start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        # ========================================
+        # KUNIGA 1 TA LIMIT
+        # ========================================
+        # Bugungi active story bormi?
+        from django.utils import timezone
         
-        existing_story = UserStory.objects.filter(
+        active_story = UserStory.objects.filter(
             user=user,
-            created_at__gte=today_start
+            is_active=True,
+            created_at__date=timezone.now().date()
         ).first()
         
-        if existing_story:
-            raise serializers.ValidationError(
-                "Siz bugun allaqachon rasm yuklagansiz. "
-                "Yana rasm yuklash uchun ertaga kuting."
-            )
+        if active_story:
+            raise serializers.ValidationError({
+                'image': "❌ Bugun allaqachon story yuklangansiz! "
+                         "Ertaga qayta yuklashingiz mumkin."
+            })
         
         return attrs
-
 
 class UserStoryHistorySerializer(serializers.ModelSerializer):
     """Story History (barcha rasmlar)"""

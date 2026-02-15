@@ -485,6 +485,155 @@ class DailyMotivationAdmin(admin.ModelAdmin):
 
 
 # ============================================
+# ai/admin.py - ADD MOTIVATION ADMIN
+# ============================================
+# Add this to your existing ai/admin.py file
+
+from django.contrib import admin
+from django.utils.html import format_html
+from .models import Motivation
+
+
+@admin.register(Motivation)
+class MotivationAdmin(admin.ModelAdmin):
+    """
+    MOTIVATSIYA ADMIN
+    
+    500 ta static motivatsion gap boshqarish
+    """
+    
+    list_display = [
+        'id',
+        'text_preview',
+        'gender_badge',
+        'category_badge',
+        'is_active_badge',
+        'is_active',      
+        'order',
+    ]
+    
+    list_filter = ['gender', 'category', 'is_active']
+    search_fields = ['text']
+    list_editable = ['order', 'is_active']  # ← OK!
+    ordering = ['order', 'id']
+    
+    fieldsets = (
+        ('📝 Matn', {
+            'fields': ('text',)
+        }),
+        ('⚙️ Sozlamalar', {
+            'fields': ('gender', 'category', 'is_active', 'order')
+        }),
+        ('📅 Vaqt', {
+            'fields': ('created_at',),
+            'classes': ('collapse',)
+        }),
+    )
+    
+    readonly_fields = ['created_at']
+    
+    # ========================================
+    # DISPLAY METHODS
+    # ========================================
+    
+    def text_preview(self, obj):
+        """Qisqa preview"""
+        text = obj.text[:100] if len(obj.text) > 100 else obj.text
+        if len(obj.text) > 100:
+            text += '...'
+        return format_html(
+            '<div style="max-width: 500px; line-height: 1.4;">{}</div>',
+            text
+        )
+    text_preview.short_description = 'Matn'
+    
+    def gender_badge(self, obj):
+        """Gender badge"""
+        colors = {
+            'female': '#ff1493',  # Pink
+            'male': '#1e90ff',    # Blue
+            'all': '#32cd32'      # Green
+        }
+        
+        return format_html(
+            '<span style="background: {}; color: white; padding: 4px 10px; '
+            'border-radius: 4px; font-size: 11px; font-weight: bold;">{}</span>',
+            colors.get(obj.gender, '#999'),
+            obj.get_gender_display()
+        )
+    gender_badge.short_description = '👤 Kim uchun'
+    
+    def category_badge(self, obj):
+        """Category badge"""
+        colors = {
+            'success': '#28a745',
+            'beauty': '#ff69b4',
+            'health': '#20c997',
+            'happiness': '#ffc107',
+            'strength': '#dc3545',
+            'inspiration': '#17a2b8',
+            'love': '#e83e8c',
+            'confidence': '#6610f2',
+        }
+        
+        return format_html(
+            '<span style="background: {}; color: white; padding: 4px 10px; '
+            'border-radius: 4px; font-size: 11px;">{}</span>',
+            colors.get(obj.category, '#6c757d'),
+            obj.get_category_display()
+        )
+    category_badge.short_description = '📁 Kategoriya'
+    
+    def is_active_badge(self, obj):
+        """Active status badge"""
+        if obj.is_active:
+            return format_html(
+                '<span style="color: #28a745; font-weight: bold;">✅ Faol</span>'
+            )
+        return format_html(
+            '<span style="color: #6c757d;">❌ Nofaol</span>'
+        )
+    is_active_badge.short_description = 'Status'
+    
+    # ========================================
+    # ACTIONS
+    # ========================================
+    
+    actions = ['activate_motivations', 'deactivate_motivations', 'set_female', 'set_male', 'set_all']
+    
+    def activate_motivations(self, request, queryset):
+        """Aktivlashtirish"""
+        count = queryset.update(is_active=True)
+        self.message_user(request, f'{count} ta motivatsiya aktivlashtirildi.')
+    activate_motivations.short_description = "✅ Tanlangan motivatsiyalarni aktivlashtirish"
+    
+    def deactivate_motivations(self, request, queryset):
+        """Deaktivlashtirish"""
+        count = queryset.update(is_active=False)
+        self.message_user(request, f'{count} ta motivatsiya deaktivatsiya qilindi.')
+    deactivate_motivations.short_description = "❌ Tanlangan motivatsiyalarni deaktivatsiya qilish"
+    
+    def set_female(self, request, queryset):
+        """Ayollar uchun"""
+        count = queryset.update(gender='female')
+        self.message_user(request, f'{count} ta motivatsiya "Ayol" ga o\'zgartirildi.')
+    set_female.short_description = "👩 Ayollar uchun qilish"
+    
+    def set_male(self, request, queryset):
+        """Erkaklar uchun"""
+        count = queryset.update(gender='male')
+        self.message_user(request, f'{count} ta motivatsiya "Erkak" ga o\'zgartirildi.')
+    set_male.short_description = "👨 Erkaklar uchun qilish"
+    
+    def set_all(self, request, queryset):
+        """Hammaga"""
+        count = queryset.update(gender='all')
+        self.message_user(request, f'{count} ta motivatsiya "Hammaga" ga o\'zgartirildi.')
+    set_all.short_description = "👥 Hammaga uchun qilish"
+
+
+
+# ============================================
 # USER STORY ADMIN (YANGI!)
 # ============================================
 

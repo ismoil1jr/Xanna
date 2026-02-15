@@ -331,10 +331,14 @@ class QuickChatView(APIView):
         user = request.user
         user_info = get_user_info(user)
         
-        # SESSION ID
+        # ========================================
+        # SESSION MANAGEMENT (FIXED!)
+        # ========================================
         session_id = request.data.get('session_id')
+        conversation = None
         
         if session_id:
+            # Session ID berilgan - faqat shu conversation
             conversation = Conversation.objects.filter(
                 id=session_id,
                 user=user,
@@ -342,9 +346,28 @@ class QuickChatView(APIView):
                 is_active=True
             ).first()
         else:
-            conversation = None
+            # Session ID yo'q - oxirgi active conversation topish
+            conversation = Conversation.objects.filter(
+                user=user,
+                category=category,
+                is_active=True,
+                expires_at__gt=timezone.now()
+            ).order_by('-created_at').first()
+            
+            if conversation:
+                print(f"🟢 Existing conversation reused: {conversation.id}")
         
-        # Yangi session
+        # ✅ EXPIRATION CHECK (conversation mavjud bo'lsa)
+        if conversation and conversation.deactivate_if_expired():
+            return Response({
+                "success": False,
+                "error": "Suhbat muddati tugadi (2 soat)",
+                "expired": True
+            }, status=410)
+        
+        # ========================================
+        # YANGI SESSION YARATISH
+        # ========================================
         if not conversation:
             conversation = Conversation.objects.create(
                 user=user,
@@ -352,6 +375,8 @@ class QuickChatView(APIView):
                 title=f"{category.name_uz} - Chat",
                 is_active=True
             )
+            
+            print(f"🆕 New conversation created: {conversation.id}")
             
             # Salomlashish
             ai_service = get_ai_service()
@@ -405,6 +430,16 @@ class QuickChatView(APIView):
                     image=image_file
                 )
         
+        # ========================================
+        # ✅ HISTORY OLISH (FIXED!)
+        # ========================================
+        history = list(
+            conversation.messages
+            .exclude(id=user_message.id)
+            .order_by('-created_at')[:10]
+        )
+        history.reverse()
+        
         # AI JAVOB
         ai_service = get_ai_service()
         
@@ -412,7 +447,7 @@ class QuickChatView(APIView):
             ai_response = ai_service.ask(
                 message=message_text or "Bu rasmda nima bor?",
                 system_prompt=category.system_prompt,
-                conversation_history=[],  # ← No history in quick chat
+                conversation_history=history,  # ← ✅ HISTORY!
                 user_info=user_info,
                 images=images if images else None
             )
@@ -423,7 +458,7 @@ class QuickChatView(APIView):
                 content=ai_response
             )
             
-            # ✅ BARCHA MESSAGES NI OLISH (History uchun)
+            # ✅ BARCHA MESSAGES NI OLISH (Frontend display uchun)
             all_messages = conversation.messages.all().order_by('created_at')
             messages_data = []
             
@@ -445,6 +480,9 @@ class QuickChatView(APIView):
                 
                 messages_data.append(msg_data)
             
+            # ✅ TIME REMAINING
+            time_remaining = conversation.time_remaining_minutes
+            
             return Response({
                 "success": True,
                 "session_id": conversation.id,
@@ -452,6 +490,10 @@ class QuickChatView(APIView):
                     "id": category.id,
                     "name": category.name_uz
                 },
+                
+                # ✅ EXPIRATION INFO
+                "expires_at": conversation.expires_at.isoformat() if conversation.expires_at else None,
+                "time_remaining_minutes": time_remaining,
                 
                 # ✅ BARCHA MESSAGES (Frontend display uchun)
                 "messages": messages_data,
@@ -478,7 +520,7 @@ class QuickChatView(APIView):
                 "success": False,
                 "error": f"AI xatolik: {str(e)}"
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-        
+
 
 # ============================================
 # CHAT VIEW (Full History)
@@ -741,3 +783,72 @@ Har safar YANGI va UNIQUE matn ber.
                 "success": False,
                 "error": str(e)
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        
+
+
+# ============================================
+# ai/views.py - ADD DAILY MOTIVATION VIEW
+# ============================================
+# Add this to your existing ai/views.py file
+
+import random
+import hashlib
+from .models import Motivation
+
+
+class DailyMotivationView(APIView):
+    """
+    KUNLIK MOTIVATSIYA (STATIC - AI emas!)
+    
+    GET /api/ai/daily-motivation/
+    
+    Returns: 4 ta random motivatsiya (har kuni yangi, lekin bir kunda bir xil)
+    """
+    permission_classes = [IsAuthenticated, HasActiveSubscription]
+    
+    def get(self, request):
+        user = request.user
+        
+        # User gender
+        user_gender = getattr(user, 'gender', 'female')
+        
+        # Today's date (for consistent daily randomization)
+        today = timezone.now().date()
+        
+        # Seed based on user ID + today's date
+        # Bu har kuni bir xil 4 ta gap chiqaradi
+        # Lekin har kuni BOSHQA 4 ta
+        seed_string = f"{user.id}-{today}"
+        seed = int(hashlib.md5(seed_string.encode()).hexdigest(), 16)
+        
+        # Get motivations for user's gender
+        motivations = list(
+            Motivation.objects.filter(
+                is_active=True,
+                gender__in=[user_gender, 'all']
+            ).values('id', 'text', 'category')
+        )
+        
+        if len(motivations) < 4:
+            return Response({
+                'success': False,
+                'error': 'Motivatsiyalar kam (kamida 4 ta kerak)'
+            }, status=500)
+        
+        # Random 4 ta (har kuni bir xil)
+        random.seed(seed)
+        daily_motivations = random.sample(motivations, min(4, len(motivations)))
+        
+        return Response({
+            'success': True,
+            'date': str(today),
+            'count': len(daily_motivations),
+            'motivations': [
+                {
+                    'id': m['id'],
+                    'text': m['text'],
+                    'category': m['category']
+                }
+                for m in daily_motivations
+            ]
+        })

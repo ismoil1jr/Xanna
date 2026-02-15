@@ -338,42 +338,65 @@ class AccountDeleteView(APIView):
     
     Body:
     {
-        "password": "parol"  // tasdiqlash uchun
+        "confirm": true
     }
     
-    ⚠️ DIQQAT: Bu qaytarib bo'lmaydi!
+    ⚠️ DIQQAT: 
+    - Parol talab qilinmaydi
+    - Faqat tasdiqlash kerak
+    - Bu amal qaytarib bo'lmaydi!
+    - Barcha ma'lumotlar o'chiriladi
     """
     permission_classes = [IsAuthenticated]
     
     def delete(self, request):
-        password = request.data.get('password')
+        # Tasdiqlash
+        confirm = request.data.get('confirm')
         
-        if not password:
+        if not confirm or confirm != True:
             return Response({
                 "success": False,
-                "error": "Parolni kiriting"
+                "error": "Akkauntni o'chirishni tasdiqlang",
+                "help": "Body: {\"confirm\": true}"
             }, status=status.HTTP_400_BAD_REQUEST)
         
-        if not request.user.check_password(password):
-            return Response({
-                "success": False,
-                "error": "Parol noto'g'ri"
-            }, status=status.HTTP_400_BAD_REQUEST)
+        user = request.user
+        
+        # Ma'lumotlarni saqlash (response uchun)
+        deleted_user_info = {
+            "id": user.id,
+            "phone_number": user.phone_number,
+            "full_name": user.get_full_name(),
+            "email": user.email or None,
+            "date_joined": user.date_joined.strftime('%d.%m.%Y'),
+        }
         
         # Profil rasmini o'chirish
-        if request.user.profile_image:
-            request.user.profile_image.delete(save=False)
+        if user.profile_image:
+            try:
+                user.profile_image.delete(save=False)
+                print(f"✅ Profile image deleted: {user.id}")
+            except Exception as e:
+                print(f"⚠️ Error deleting profile image: {e}")
         
         # Userni o'chirish
-        user_id = request.user.id
-        request.user.delete()
-        
-        return Response({
-            "success": True,
-            "message": "Akkaunt butunlay o'chirildi",
-            "deleted_user_id": user_id
-        })
-    
+        try:
+            user.delete()
+            print(f"✅ User deleted: {deleted_user_info['phone_number']}")
+            
+            return Response({
+                "success": True,
+                "message": "Akkaunt butunlay o'chirildi",
+                "deleted_user": deleted_user_info
+            })
+            
+        except Exception as e:
+            print(f"❌ Error deleting user: {e}")
+            return Response({
+                "success": False,
+                "error": f"Xatolik: {str(e)}"
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
 
 
 

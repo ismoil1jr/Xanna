@@ -1,5 +1,5 @@
 # ============================================
-# ai/urls.py - TO'LIQ YANGILANGAN
+# ai/urls.py - COMPLETE WITH MOTIVATIONS
 # ============================================
 from django.urls import path
 from .views import (
@@ -10,10 +10,11 @@ from .views import (
     ChatView,
     QuickChatView,
     
-    # Motivatsiya
-    RefreshMotivationView,
+    # Motivatsiya (YANGILANGAN!)
+    RefreshMotivationView,  # AI motivation (old)
+    DailyMotivationView,    # Static motivation (NEW!)
     
-    # User Story (YANGI!)
+    # User Story
     UserStoryView,
     UserStoryHistoryView,
 )
@@ -35,10 +36,14 @@ urlpatterns = [
     # ==========================================
     # MOTIVATSIYA
     # ==========================================
+    # OLD (AI generated - optional)
     path('refresh-motivation/', RefreshMotivationView.as_view(), name='refresh-motivation'),
     
+    # NEW (Static - 500 ta gap, har kuni 4 ta random)
+    path('daily-motivation/', DailyMotivationView.as_view(), name='daily-motivation'),
+    
     # ==========================================
-    # USER STORY (YANGI!)
+    # USER STORY
     # ==========================================
     path('story/', UserStoryView.as_view(), name='story'),
     path('story/history/', UserStoryHistoryView.as_view(), name='story-history'),

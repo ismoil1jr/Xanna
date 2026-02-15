@@ -327,6 +327,80 @@ class DailyMotivation(models.Model):
         super().save(*args, **kwargs)
 
 
+
+
+# ============================================
+# ai/models.py - ADD MOTIVATION MODEL
+# ============================================
+# Add this to your existing ai/models.py file
+
+class Motivation(models.Model):
+    """
+    STATIC MOTIVATSION GAPLAR
+    
+    500 ta gap - har kuni random 4 ta
+    Ayol/Erkak uchun har xil
+    """
+    text = models.TextField(
+        verbose_name="Motivatsiya matni",
+        help_text="Qisqa, iliq, kuchli gap (2-3 jumla)"
+    )
+    
+    gender = models.CharField(
+        max_length=10,
+        choices=[
+            ('female', 'Ayol'),
+            ('male', 'Erkak'),
+            ('all', 'Hammaga'),
+        ],
+        default='female',
+        verbose_name="Kim uchun"
+    )
+    
+    category = models.CharField(
+        max_length=50,
+        choices=[
+            ('success', 'Muvaffaqiyat'),
+            ('beauty', 'Go\'zallik'),
+            ('health', 'Salomatlik'),
+            ('happiness', 'Baxt'),
+            ('strength', 'Kuch'),
+            ('inspiration', 'Ilhom'),
+            ('love', 'Muhabbat'),
+            ('confidence', 'Ishonch'),
+        ],
+        default='inspiration',
+        verbose_name="Kategoriya"
+    )
+    
+    is_active = models.BooleanField(
+        default=True,
+        verbose_name="Faol"
+    )
+    
+    order = models.PositiveIntegerField(
+        default=0,
+        verbose_name="Tartib"
+    )
+    
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Yaratilgan"
+    )
+    
+    class Meta:
+        verbose_name = "Motivatsiya"
+        verbose_name_plural = "Motivatsiyalar"
+        ordering = ['order', 'id']
+        indexes = [
+            models.Index(fields=['gender', 'is_active']),
+        ]
+    
+    def __str__(self):
+        return f"{self.text[:50]}... ({self.get_gender_display()})"
+
+
+
 class UserStory(models.Model):
     """
     Kunlik User Story (Rasm + AI Tavsiya)
