@@ -87,7 +87,7 @@ class ClickPayView(APIView):
             # Click payment URL
             payment_url = click_up.initializer.generate_pay_link(
                 id=order.order_id,
-                amount=int(tariff.price),
+                amount=int(tariff.price * 100),
                 return_url=return_url
             )
             
