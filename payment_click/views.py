@@ -215,7 +215,7 @@ class ClickWebhookAPIView(View):
                 return JsonResponse({
                     'click_trans_id': click_trans_id,
                     'merchant_trans_id': order_id,
-                    'merchant_prepare_id': order.id,  # Django auto ID
+                    'merchant_prepare_id': order.pk,  # Django auto ID
                     'error': 0,
                     'error_note': 'Success'
                 })
@@ -256,7 +256,7 @@ class ClickWebhookAPIView(View):
                     return JsonResponse({
                         'click_trans_id': click_trans_id,
                         'merchant_trans_id': order_id,
-                        'merchant_confirm_id': order.id,
+                        'merchant_confirm_id': order.pk,
                         'error': 0,
                         'error_note': 'Success'
                     })
@@ -277,7 +277,7 @@ class ClickWebhookAPIView(View):
                 return JsonResponse({
                     'click_trans_id': click_trans_id,
                     'merchant_trans_id': order_id,
-                    'merchant_confirm_id': order.id,
+                    'merchant_confirm_id': order.pk,
                     'error': 0,
                     'error_note': 'Success'
                 })
