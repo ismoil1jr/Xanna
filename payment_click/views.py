@@ -105,108 +105,214 @@ class ClickPayView(APIView):
             return Response({'success': False, 'error': str(e)}, status=500)
 
 
-# ============================================
-# CLICK WEBHOOK
-# ============================================
+# # payment_click/views.py - CUSTOM WEBHOOK
 
-# payment_click/views.py
+import hashlib
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.utils.decorators import method_decorator
+from django.views import View
+from django.conf import settings
+import logging
 
-from click_up.views import ClickWebhook
+logger = logging.getLogger('payment_click')
+
+
+def verify_click_signature(params, secret_key):
+    """
+    Click signature verification
+    
+    MD5(click_trans_id + service_id + secret_key + merchant_trans_id + amount + action + sign_time)
+    """
+    sign_string = (
+        f"{params.get('click_trans_id')}"
+        f"{params.get('service_id')}"
+        f"{secret_key}"
+        f"{params.get('merchant_trans_id')}"
+        f"{params.get('amount')}"
+        f"{params.get('action')}"
+        f"{params.get('sign_time')}"
+    )
+    
+    expected_sign = hashlib.md5(sign_string.encode()).hexdigest()
+    return expected_sign == params.get('sign_string')
+
 
 @method_decorator(csrf_exempt, name='dispatch')
-class ClickWebhookAPIView(ClickWebhook):
+class ClickWebhookAPIView(View):
     """
-    CLICK WEBHOOK
+    CUSTOM CLICK WEBHOOK (without click_up library)
     
-    ✅ IMPORTANT: Must inherit from ClickWebhook!
-    ✅ Methods: successfully_payment, cancelled_payment
+    POST /api/click/webhook/
     """
     
-    def successfully_payment(self, params):
-        """
-        TO'LOV MUVAFFAQIYATLI
+    def post(self, request):
+        """Handle Click webhook"""
         
-        ✅ CRITICAL: Do NOT return anything!
-        Click kutubxonasi o'zi response qaytaradi!
-        """
-        logger.info(f"[CLICK WEBHOOK] ========== TO'LOV KELDI ==========")
-        logger.info(f"[CLICK] click_trans_id: {params.click_trans_id}")
-        logger.info(f"[CLICK] order_id: {params.merchant_trans_id}")
-        logger.info(f"[CLICK] amount: {params.amount}")
+        # Get params
+        params = request.POST.dict()
         
-        try:
-            # Order topish
-            order = PaymentTransaction.objects.select_related('user', 'tariff').get(
-                order_id=params.merchant_trans_id,
-                provider='click'
-            )
-            
-            logger.info(f"[CLICK] Order found: {order.order_id}, Status: {order.status}")
-            
-            # Allaqachon paid?
-            if order.status == 'paid':
-                logger.warning(f"[CLICK] Already paid!")
-                return  # ← JUST RETURN (no value!)
-            
-            # Atomic transaction
-            with transaction.atomic():
-                # Order = paid
-                order.status = 'paid'
-                order.provider_invoice_id = str(params.click_trans_id)
-                order.save()
-                
-                logger.info(f"[CLICK] ✅ Order PAID!")
-                
-                # Obuna aktivlashtirish
-                self._activate_subscription(order.user, order.tariff)
-                
-                logger.info(f"[CLICK] ✅ SUBSCRIPTION ACTIVE!")
-            
-        except PaymentTransaction.DoesNotExist:
-            logger.error(f"[CLICK] Order not found: {params.merchant_trans_id}")
-            # ❌ DO NOT raise exception - let Click handle it
-        except Exception as e:
-            logger.error(f"[CLICK ERROR] {e}", exc_info=True)
-            # ❌ DO NOT raise exception - let Click handle it
-    
-    def cancelled_payment(self, params):
-        """
-        TO'LOV BEKOR QILINDI
+        logger.info("=" * 60)
+        logger.info("[CLICK] ========== NEW WEBHOOK ==========")
+        logger.info(f"[CLICK] Params: {params}")
         
-        ✅ CRITICAL: Do NOT return anything!
-        """
-        logger.warning(f"[CLICK] Payment cancelled: {params.click_trans_id}")
+        # ========================================
+        # SIGNATURE VERIFICATION
+        # ========================================
+        if not verify_click_signature(params, settings.CLICK_SECRET_KEY):
+            logger.error("[CLICK] ❌ Invalid signature!")
+            return JsonResponse({
+                'error': -1,
+                'error_note': 'Invalid signature'
+            })
         
-        try:
-            order = PaymentTransaction.objects.get(
-                order_id=params.merchant_trans_id,
-                provider='click'
-            )
+        logger.info("[CLICK] ✅ Signature valid")
+        
+        # ========================================
+        # EXTRACT DATA
+        # ========================================
+        action = int(params.get('action', 0))
+        click_trans_id = params.get('click_trans_id')
+        order_id = params.get('merchant_trans_id')  # ← OUR order_id!
+        amount = int(params.get('amount', 0))
+        error = int(params.get('error', 0))
+        
+        logger.info(f"[CLICK] Action: {action}")
+        logger.info(f"[CLICK] Order ID: {order_id}")
+        logger.info(f"[CLICK] Amount: {amount}")
+        logger.info(f"[CLICK] Error: {error}")
+        
+        # ========================================
+        # ACTION 0: PREPARE (CHECK)
+        # ========================================
+        if action == 0:
+            logger.info("[CLICK] Action 0: PREPARE")
             
-            if order.status == 'pending':
-                order.status = 'cancelled'
-                order.save()
-                logger.info(f"[CLICK] Order cancelled: {order.order_id}")
+            try:
+                order = PaymentTransaction.objects.get(
+                    order_id=order_id,
+                    provider='click'
+                )
                 
-        except Exception as e:
-            logger.error(f"[CLICK ERROR] {e}")
+                # Amount check
+                if order.amount != amount:
+                    logger.error(f"[CLICK] Amount mismatch: {order.amount} != {amount}")
+                    return JsonResponse({
+                        'error': -2,
+                        'error_note': 'Incorrect amount'
+                    })
+                
+                # Already paid?
+                if order.status == 'paid':
+                    logger.info("[CLICK] Already paid")
+                    return JsonResponse({
+                        'error': -4,
+                        'error_note': 'Already paid'
+                    })
+                
+                # Success
+                logger.info("[CLICK] ✅ Prepare OK")
+                return JsonResponse({
+                    'click_trans_id': click_trans_id,
+                    'merchant_trans_id': order_id,
+                    'merchant_prepare_id': order.id,  # Django auto ID
+                    'error': 0,
+                    'error_note': 'Success'
+                })
+                
+            except PaymentTransaction.DoesNotExist:
+                logger.error(f"[CLICK] Order not found: {order_id}")
+                return JsonResponse({
+                    'error': -5,
+                    'error_note': 'Order not found'
+                })
+        
+        # ========================================
+        # ACTION 1: COMPLETE (PAYMENT)
+        # ========================================
+        elif action == 1:
+            logger.info("[CLICK] Action 1: COMPLETE")
+            
+            # Error from Click?
+            if error < 0:
+                logger.error(f"[CLICK] Click error: {error}")
+                return JsonResponse({
+                    'error': -9,
+                    'error_note': 'Transaction cancelled'
+                })
+            
+            try:
+                order = PaymentTransaction.objects.select_related('user', 'tariff').get(
+                    order_id=order_id,
+                    provider='click'
+                )
+                
+                logger.info(f"[CLICK] Order found: {order_id}")
+                logger.info(f"[CLICK] Status: {order.status}")
+                
+                # Already paid?
+                if order.status == 'paid':
+                    logger.info("[CLICK] ✅ Already paid (idempotent)")
+                    return JsonResponse({
+                        'click_trans_id': click_trans_id,
+                        'merchant_trans_id': order_id,
+                        'merchant_confirm_id': order.id,
+                        'error': 0,
+                        'error_note': 'Success'
+                    })
+                
+                # Process payment
+                with transaction.atomic():
+                    order.status = 'paid'
+                    order.provider_invoice_id = str(click_trans_id)
+                    order.save()
+                    
+                    logger.info("[CLICK] ✅ Order PAID")
+                    
+                    # Activate subscription
+                    self._activate_subscription(order.user, order.tariff)
+                    
+                    logger.info("[CLICK] ✅✅✅ SUBSCRIPTION ACTIVE!")
+                
+                return JsonResponse({
+                    'click_trans_id': click_trans_id,
+                    'merchant_trans_id': order_id,
+                    'merchant_confirm_id': order.id,
+                    'error': 0,
+                    'error_note': 'Success'
+                })
+                
+            except PaymentTransaction.DoesNotExist:
+                logger.error(f"[CLICK] Order not found: {order_id}")
+                return JsonResponse({
+                    'error': -5,
+                    'error_note': 'Order not found'
+                })
+            except Exception as e:
+                logger.error(f"[CLICK] ❌ Error: {e}", exc_info=True)
+                return JsonResponse({
+                    'error': -9,
+                    'error_note': f'Internal error: {str(e)}'
+                })
+        
+        # Unknown action
+        else:
+            logger.error(f"[CLICK] Unknown action: {action}")
+            return JsonResponse({
+                'error': -3,
+                'error_note': 'Action not found'
+            })
     
     def _activate_subscription(self, user, tariff):
-        """SUBSCRIPTION ACTIVATION"""
-        from django.db import transaction
-        from datetime import timedelta
+        """Activate subscription"""
         from django.utils import timezone
+        from datetime import timedelta
         from tariffs.models import ClientTariff
         
         now = timezone.now()
         
-        logger.info(
-            f"[SUBSCRIPTION] User: {user.phone_number}, "
-            f"Tariff: {tariff.name}, "
-            f"Days: {tariff.duration_days}"
-        )
+        logger.info(f"[SUBSCRIPTION] User: {user.phone_number}, Tariff: {tariff.name}")
         
-        # Active subscription?
         active_sub = ClientTariff.objects.filter(
             user=user,
             status='active',
@@ -214,28 +320,17 @@ class ClickWebhookAPIView(ClickWebhook):
         ).first()
         
         if active_sub:
-            # EXTEND
-            new_expires = active_sub.expires_at + timedelta(days=tariff.duration_days)
-            active_sub.expires_at = new_expires
+            # Extend
+            active_sub.expires_at += timedelta(days=tariff.duration_days)
             active_sub.save()
-            
-            logger.info(
-                f"[SUBSCRIPTION] ✅ EXTENDED: "
-                f"+{tariff.duration_days} days → {new_expires}"
-            )
+            logger.info(f"[SUBSCRIPTION] ✅ Extended: +{tariff.duration_days} days")
         else:
-            # NEW SUBSCRIPTION
+            # New
             ClientTariff.objects.filter(user=user, status='active').update(status='expired')
-            
-            new_expires = now + timedelta(days=tariff.duration_days)
             ClientTariff.objects.create(
                 user=user,
                 tariff=tariff,
                 status='active',
-                expires_at=new_expires
+                expires_at=now + timedelta(days=tariff.duration_days)
             )
-            
-            logger.info(
-                f"[SUBSCRIPTION] ✅ NEW: "
-                f"{tariff.duration_days} days → {new_expires}"
-            )
+            logger.info(f"[SUBSCRIPTION] ✅ Created: {tariff.duration_days} days")
