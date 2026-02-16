@@ -109,17 +109,27 @@ class ClickPayView(APIView):
 # CLICK WEBHOOK
 # ============================================
 
+# payment_click/views.py
+
+from click_up.views import ClickWebhook
+
 @method_decorator(csrf_exempt, name='dispatch')
 class ClickWebhookAPIView(ClickWebhook):
     """
     CLICK WEBHOOK
     
-    POST /api/click/webhook/
+    ✅ IMPORTANT: Must inherit from ClickWebhook!
+    ✅ Methods: successfully_payment, cancelled_payment
     """
     
     def successfully_payment(self, params):
-        """TO'LOV MUVAFFAQIYATLI"""
-        logger.info(f"[CLICK] ========== TO'LOV KELDI ==========")
+        """
+        TO'LOV MUVAFFAQIYATLI
+        
+        ✅ CRITICAL: Do NOT return anything!
+        Click kutubxonasi o'zi response qaytaradi!
+        """
+        logger.info(f"[CLICK WEBHOOK] ========== TO'LOV KELDI ==========")
         logger.info(f"[CLICK] click_trans_id: {params.click_trans_id}")
         logger.info(f"[CLICK] order_id: {params.merchant_trans_id}")
         logger.info(f"[CLICK] amount: {params.amount}")
@@ -131,12 +141,12 @@ class ClickWebhookAPIView(ClickWebhook):
                 provider='click'
             )
             
-            logger.info(f"[CLICK] Order topildi: {order.order_id}, Status: {order.status}")
+            logger.info(f"[CLICK] Order found: {order.order_id}, Status: {order.status}")
             
             # Allaqachon paid?
             if order.status == 'paid':
-                logger.warning(f"[CLICK] Allaqachon paid!")
-                return
+                logger.warning(f"[CLICK] Already paid!")
+                return  # ← JUST RETURN (no value!)
             
             # Atomic transaction
             with transaction.atomic():
@@ -150,16 +160,22 @@ class ClickWebhookAPIView(ClickWebhook):
                 # Obuna aktivlashtirish
                 self._activate_subscription(order.user, order.tariff)
                 
-                logger.info(f"[CLICK] ✅ OBUNA AKTIV!")
+                logger.info(f"[CLICK] ✅ SUBSCRIPTION ACTIVE!")
             
         except PaymentTransaction.DoesNotExist:
-            logger.error(f"[CLICK] Order topilmadi: {params.merchant_trans_id}")
+            logger.error(f"[CLICK] Order not found: {params.merchant_trans_id}")
+            # ❌ DO NOT raise exception - let Click handle it
         except Exception as e:
             logger.error(f"[CLICK ERROR] {e}", exc_info=True)
+            # ❌ DO NOT raise exception - let Click handle it
     
     def cancelled_payment(self, params):
-        """TO'LOV BEKOR QILINDI"""
-        logger.warning(f"[CLICK] To'lov bekor: {params.click_trans_id}")
+        """
+        TO'LOV BEKOR QILINDI
+        
+        ✅ CRITICAL: Do NOT return anything!
+        """
+        logger.warning(f"[CLICK] Payment cancelled: {params.click_trans_id}")
         
         try:
             order = PaymentTransaction.objects.get(
@@ -176,12 +192,21 @@ class ClickWebhookAPIView(ClickWebhook):
             logger.error(f"[CLICK ERROR] {e}")
     
     def _activate_subscription(self, user, tariff):
-        """OBUNANI AKTIVLASHTIRISH / UZAYTIRISH"""
+        """SUBSCRIPTION ACTIVATION"""
+        from django.db import transaction
+        from datetime import timedelta
+        from django.utils import timezone
+        from tariffs.models import ClientTariff
+        
         now = timezone.now()
         
-        logger.info(f"[SUBSCRIPTION] User: {user.phone_number}, Tariff: {tariff.name}, Days: {tariff.duration_days}")
+        logger.info(
+            f"[SUBSCRIPTION] User: {user.phone_number}, "
+            f"Tariff: {tariff.name}, "
+            f"Days: {tariff.duration_days}"
+        )
         
-        # Aktiv obuna bormi?
+        # Active subscription?
         active_sub = ClientTariff.objects.filter(
             user=user,
             status='active',
@@ -189,18 +214,19 @@ class ClickWebhookAPIView(ClickWebhook):
         ).first()
         
         if active_sub:
-            # UZAYTIRISH
+            # EXTEND
             new_expires = active_sub.expires_at + timedelta(days=tariff.duration_days)
             active_sub.expires_at = new_expires
             active_sub.save()
             
-            logger.info(f"[SUBSCRIPTION] ✅ UZAYTIRILDI: +{tariff.duration_days} kun → {new_expires}")
+            logger.info(
+                f"[SUBSCRIPTION] ✅ EXTENDED: "
+                f"+{tariff.duration_days} days → {new_expires}"
+            )
         else:
-            # YANGI OBUNA
-            # Eski obunalarni expire qilish
+            # NEW SUBSCRIPTION
             ClientTariff.objects.filter(user=user, status='active').update(status='expired')
             
-            # Yangi obuna yaratish
             new_expires = now + timedelta(days=tariff.duration_days)
             ClientTariff.objects.create(
                 user=user,
@@ -209,4 +235,7 @@ class ClickWebhookAPIView(ClickWebhook):
                 expires_at=new_expires
             )
             
-            logger.info(f"[SUBSCRIPTION] ✅ YANGI OBUNA: {tariff.duration_days} kun → {new_expires}")
+            logger.info(
+                f"[SUBSCRIPTION] ✅ NEW: "
+                f"{tariff.duration_days} days → {new_expires}"
+            )
