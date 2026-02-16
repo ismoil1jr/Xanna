@@ -118,21 +118,47 @@ import logging
 logger = logging.getLogger('payment_click')
 
 
+# ============================================
+# payment_click/views.py - SIGNATURE FIX
+# ============================================
+
 def verify_click_signature(params, secret_key):
     """
     Click signature verification
     
+    ACTION 0 (Prepare):
     MD5(click_trans_id + service_id + secret_key + merchant_trans_id + amount + action + sign_time)
+    
+    ACTION 1 (Complete):
+    MD5(click_trans_id + service_id + secret_key + merchant_trans_id + merchant_prepare_id + amount + action + sign_time)
     """
-    sign_string = (
-        f"{params.get('click_trans_id')}"
-        f"{params.get('service_id')}"
-        f"{secret_key}"
-        f"{params.get('merchant_trans_id')}"
-        f"{params.get('amount')}"
-        f"{params.get('action')}"
-        f"{params.get('sign_time')}"
-    )
+    action = int(params.get('action', 0))
+    
+    if action == 0:
+        # ACTION 0: PREPARE
+        sign_string = (
+            f"{params.get('click_trans_id')}"
+            f"{params.get('service_id')}"
+            f"{secret_key}"
+            f"{params.get('merchant_trans_id')}"
+            f"{params.get('amount')}"
+            f"{params.get('action')}"
+            f"{params.get('sign_time')}"
+        )
+    elif action == 1:
+        # ACTION 1: COMPLETE (includes merchant_prepare_id!)
+        sign_string = (
+            f"{params.get('click_trans_id')}"
+            f"{params.get('service_id')}"
+            f"{secret_key}"
+            f"{params.get('merchant_trans_id')}"
+            f"{params.get('merchant_prepare_id')}"  # ← ADD THIS!
+            f"{params.get('amount')}"
+            f"{params.get('action')}"
+            f"{params.get('sign_time')}"
+        )
+    else:
+        return False
     
     expected_sign = hashlib.md5(sign_string.encode()).hexdigest()
     return expected_sign == params.get('sign_string')
