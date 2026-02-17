@@ -455,7 +455,6 @@ class HomeAPIView(APIView):
                 tariffs_data.append({
                     "id": t.id,
                     "name": t.name,
-                    "name_uz": t.name_uz,
                     "price": int(t.price),  # ✅ So'mda (47000)
                     "price_formatted": f"{int(t.price):,} so'm".replace(',', ' '),  # ✅ "47 000 so'm"
                     "duration_days": t.duration_days,
