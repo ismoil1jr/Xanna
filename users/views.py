@@ -156,16 +156,82 @@ class MeAPIView(APIView):
     parser_classes = [MultiPartParser, FormParser]
 
     def get(self, request):
-        """Profilni ko'rish"""
+        """
+        Profilni ko'rish + Obuna ma'lumotlari
+        
+        Response includes:
+        - User profile data
+        - Subscription info (if exists):
+          * Tariff name, price, duration
+          * Created date (qachon olingan)
+          * Expires date (qachon tugaydi)
+          * Days/hours remaining
+        """
         serializer = MeSerializer(request.user)
+        
+        # ✅ OBUNA MA'LUMOTLARINI OLISH
+        subscription_info = None
+        subscription = ClientTariff.objects.filter(
+            user=request.user,
+            status='active',
+            expires_at__gt=timezone.now()
+        ).select_related('tariff').first()
+        
+        if subscription:
+            # Vaqt hisoblash
+            now = timezone.now()
+            time_delta = subscription.expires_at - now
+            days_remaining = time_delta.days
+            hours_remaining = time_delta.total_seconds() / 3600
+            minutes_remaining = time_delta.total_seconds() / 60
+            
+            # Umumiy muddat (yaratilgandan tugashgacha)
+            total_duration = subscription.expires_at - subscription.created_at
+            total_days = total_duration.days
+            
+            subscription_info = {
+                # Tariff info
+                "id": subscription.id,
+                "tariff_name": subscription.tariff.name,
+                "tariff_price": int(subscription.tariff.price),
+                "tariff_price_formatted": f"{int(subscription.tariff.price):,} so'm".replace(',', ' '),
+                "duration_days": subscription.tariff.duration_days,
+                "status": subscription.status,
+                
+                # ✅ QACHON OLINGAN (Created)
+                "created_at": subscription.created_at.isoformat(),
+                "created_at_formatted": subscription.created_at.strftime('%d.%m.%Y %H:%M'),
+                "created_display": subscription.created_at.strftime('%d %B %Y'),
+                "created_date_only": subscription.created_at.strftime('%d.%m.%Y'),
+                
+                # ✅ QACHON TUGAYDI (Expires)
+                "expires_at": subscription.expires_at.isoformat(),
+                "expires_at_formatted": subscription.expires_at.strftime('%d.%m.%Y %H:%M'),
+                "expires_display": subscription.expires_at.strftime('%d %B %Y'),
+                "expires_date_only": subscription.expires_at.strftime('%d.%m.%Y'),
+                
+                # ✅ QOLGAN VAQT (Remaining)
+                "days_remaining": max(days_remaining, 0),
+                "hours_remaining": round(max(hours_remaining, 0), 1),
+                "minutes_remaining": int(max(minutes_remaining, 0)),
+                
+                # Human-readable formats
+                "time_remaining_text": self._format_time_remaining(days_remaining, hours_remaining),
+                "progress_percentage": round((total_days - days_remaining) / total_days * 100, 1) if total_days > 0 else 0,
+                
+                # Extra info
+                "is_expiring_soon": days_remaining <= 3,  # 3 kun qolganda warning
+                "total_duration_days": total_days
+            }
+        
         return Response({
             "success": True,
-            "user": serializer.data
+            "user": serializer.data,
+            "subscription": subscription_info  # ✅ null if no active subscription
         })
 
     def patch(self, request):
         """Profilni yangilash"""
-        # Eski rasmni saqlash (yangi rasm kelsa o'chirish uchun)
         old_image = request.user.profile_image
         
         serializer = ProfileUpdateSerializer(
@@ -175,7 +241,6 @@ class MeAPIView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         
-        # Agar yangi rasm yuklansa, eskisini o'chirish
         if 'profile_image' in request.data and old_image:
             old_image.delete(save=False)
         
@@ -186,6 +251,32 @@ class MeAPIView(APIView):
             "message": "Profil yangilandi",
             "user": MeSerializer(request.user).data
         })
+    
+    # ========================================
+    # HELPER METHOD
+    # ========================================
+    def _format_time_remaining(self, days, hours):
+        """
+        Qolgan vaqtni human-readable formatda qaytarish
+        
+        Examples:
+        - 45 kun qoldi
+        - 2 kun qoldi
+        - 18 soat qoldi
+        - 45 daqiqa qoldi
+        - Tugash arafasida
+        """
+        if days > 1:
+            return f"{days} kun qoldi"
+        elif days == 1:
+            return "1 kun qoldi"
+        elif hours >= 1:
+            return f"{int(hours)} soat qoldi"
+        elif hours > 0:
+            return f"{int(hours * 60)} daqiqa qoldi"
+        else:
+            return "Tugash arafasida"
+
 
 
 # ============================================
