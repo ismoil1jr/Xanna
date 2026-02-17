@@ -283,21 +283,74 @@ class MeAPIView(APIView):
 # PROFILE IMAGE
 # ============================================
 
-class ProfileImageUploadView(APIView):
+# ============================================
+# users/views.py - UNIFIED PROFILE IMAGE VIEW
+# ============================================
+
+class ProfileImageView(APIView):
     """
-    RASM YUKLASH
+    PROFIL RASMI - UNIFIED ENDPOINT
     
-    POST /api/me/image/
+    POST /api/me/image/ - Yangi rasm yuklash
+    PATCH /api/me/image/ - Rasmni yangilash (update)
+    DELETE /api/me/image/ - Rasmni o'chirish
     
-    Body: form-data
+    Body (POST/PATCH): form-data
     {
-        "image": <file>
+        "image": <file>  # yoki "profile_image"
+    }
+    
+    Response:
+    {
+        "success": true,
+        "message": "...",
+        "profile_image": "https://xannaofficial.uz/media/profile_images/photo.jpg"
     }
     """
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]
     
     def post(self, request):
+        """YANGI RASM YUKLASH"""
+        return self._upload_or_update_image(request, "yuklandi")
+    
+    def patch(self, request):
+        """RASMNI YANGILASH (UPDATE)"""
+        return self._upload_or_update_image(request, "yangilandi")
+    
+    def delete(self, request):
+        """RASMNI O'CHIRISH"""
+        if not request.user.profile_image:
+            return Response({
+                "success": False,
+                "error": "Rasm mavjud emas"
+            }, status=status.HTTP_400_BAD_REQUEST)
+        
+        # O'chirish
+        try:
+            request.user.profile_image.delete(save=True)
+            
+            return Response({
+                "success": True,
+                "message": "Rasm o'chirildi",
+                "profile_image": None
+            })
+        except Exception as e:
+            return Response({
+                "success": False,
+                "error": f"Xatolik: {str(e)}"
+            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    
+    # ========================================
+    # HELPER METHOD
+    # ========================================
+    def _upload_or_update_image(self, request, action_text):
+        """
+        Rasm yuklash yoki yangilash (shared logic)
+        
+        Args:
+            action_text: "yuklandi" or "yangilandi"
+        """
         # Rasmni olish
         image = request.FILES.get('image') or request.FILES.get('profile_image')
         
@@ -307,14 +360,19 @@ class ProfileImageUploadView(APIView):
                 "error": "Rasm yuklanmadi"
             }, status=status.HTTP_400_BAD_REQUEST)
         
-        # Hajm tekshirish (max 5MB)
+        # ========================================
+        # VALIDATION
+        # ========================================
+        
+        # 1. Hajm tekshirish (max 5MB)
         if image.size > 5 * 1024 * 1024:
+            size_mb = image.size / (1024 * 1024)
             return Response({
                 "success": False,
-                "error": "Rasm hajmi 5MB dan oshmasligi kerak"
+                "error": f"Rasm hajmi juda katta: {size_mb:.1f}MB. Maksimal: 5MB"
             }, status=status.HTTP_400_BAD_REQUEST)
         
-        # Format tekshirish
+        # 2. Format tekshirish
         allowed_types = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp']
         if image.content_type not in allowed_types:
             return Response({
@@ -322,9 +380,16 @@ class ProfileImageUploadView(APIView):
                 "error": "Faqat JPG, PNG, WEBP formatlar qabul qilinadi"
             }, status=status.HTTP_400_BAD_REQUEST)
         
-        # Eski rasmni o'chirish
+        # ========================================
+        # SAVE IMAGE
+        # ========================================
+        
+        # Eski rasmni o'chirish (agar mavjud bo'lsa)
         if request.user.profile_image:
-            request.user.profile_image.delete(save=False)
+            try:
+                request.user.profile_image.delete(save=False)
+            except Exception as e:
+                print(f"⚠️ Error deleting old image: {e}")
         
         # Yangi rasm saqlash
         request.user.profile_image = image
@@ -332,31 +397,9 @@ class ProfileImageUploadView(APIView):
         
         return Response({
             "success": True,
-            "message": "Rasm yuklandi",
+            "message": f"Rasm {action_text}",
             "profile_image": request.build_absolute_uri(request.user.profile_image.url)
         })
-
-
-class ProfileImageDeleteView(APIView):
-    """
-    RASMNI O'CHIRISH
-    
-    DELETE /api/me/image/delete/
-    """
-    permission_classes = [IsAuthenticated]
-    
-    def delete(self, request):
-        if request.user.profile_image:
-            request.user.profile_image.delete(save=True)
-            return Response({
-                "success": True,
-                "message": "Rasm o'chirildi"
-            })
-        
-        return Response({
-            "success": False,
-            "error": "Rasm mavjud emas"
-        }, status=status.HTTP_400_BAD_REQUEST)
 
 
 # ============================================

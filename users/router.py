@@ -1,13 +1,12 @@
 # ============================================
-# users/router.py - TO'G'RILANGAN
+# users/router.py - UNIFIED IMAGE ENDPOINT
 # ============================================
 from django.urls import path
 from .views import (
     RegisterAPIView,
     LogoutAPIView,
     MeAPIView,
-    ProfileImageUploadView,
-    ProfileImageDeleteView,
+    ProfileImageView,  # ✅ UNIFIED!
     ChangePasswordView,
     AccountDeactivateView,
     AccountDeleteView,
@@ -18,9 +17,9 @@ app_name = 'users'
 
 urlpatterns = [
     # ==========================================
-    # HOME (Landing + Auth page)
+    # HOME
     # ==========================================
-    path('', HomeAPIView.as_view(), name='home'),  # ← /api/home/
+    path('', HomeAPIView.as_view(), name='home'),
     
     # ==========================================
     # AUTH
@@ -34,10 +33,10 @@ urlpatterns = [
     path('me/', MeAPIView.as_view(), name='me'),
     
     # ==========================================
-    # PROFILE IMAGE
+    # PROFILE IMAGE - UNIFIED! ✅
+    # POST = upload, PATCH = update, DELETE = remove
     # ==========================================
-    path('me/image/', ProfileImageUploadView.as_view(), name='image-upload'),
-    path('me/image/delete/', ProfileImageDeleteView.as_view(), name='image-delete'),
+    path('me/image/', ProfileImageView.as_view(), name='profile-image'),
     
     # ==========================================
     # PASSWORD
