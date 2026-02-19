@@ -1,26 +1,27 @@
 # ============================================
-# payment_click/views.py - SODDA VERSIYA
+# payment_click/views.py - COMPLETE WITH TOKEN
 # ============================================
 from rest_framework.views import APIView
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework_simplejwt.tokens import RefreshToken, AccessToken
 from django.shortcuts import get_object_or_404, redirect
 from django.conf import settings
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
+from django.views import View
+from django.http import JsonResponse
 from django.db import transaction
 from datetime import timedelta
+import hashlib
 import logging
-from rest_framework.permissions import AllowAny
-from rest_framework_simplejwt.tokens import AccessToken
-from users.models import User
-
 
 from click_up import ClickUp
-from click_up.views import ClickWebhook
 
 from payment.models import PaymentTransaction
 from tariffs.models import Tariff, ClientTariff
+from users.models import User
 
 # Logger
 logger = logging.getLogger('payment_click')
@@ -34,7 +35,7 @@ click_up = ClickUp(
 
 
 # ============================================
-# CLICK PAY VIEW
+# CLICK PAY VIEW (WITH TOKEN IN RETURN URL)
 # ============================================
 
 class ClickPayView(APIView):
@@ -42,53 +43,95 @@ class ClickPayView(APIView):
     CLICK TO'LOV (Token via Query Param)
     
     GET /api/click/pay/<tariff_id>/?token=JWT_TOKEN
+    
+    ✅ FIXED: Token ni return_url ga qo'shadi
     """
     permission_classes = [AllowAny]
     
     def get(self, request, tariff_id):
-        # TOKEN CHECK
+        # ========================================
+        # 1. TOKEN CHECK
+        # ========================================
         token_str = request.GET.get('token')
         
         if not token_str:
+            logger.error("[CLICK] Token yo'q!")
             return Response({
                 'success': False,
                 'error': 'Token talab qilinadi'
             }, status=401)
         
         try:
+            # JWT token decode
             access_token = AccessToken(token_str)
-            user = User.objects.get(id=access_token['user_id'])
+            user_id = access_token['user_id']
+            
+            # User olish
+            user = User.objects.get(id=user_id)
+            logger.info(f"[CLICK] User: {user.id} - {user.get_full_name()}")
+            
         except Exception as e:
-            logger.error(f"[CLICK] Token error: {e}")
+            logger.error(f"[CLICK] Token invalid: {e}")
             return Response({
                 'success': False,
-                'error': 'Token yaroqsiz'
+                'error': 'Token yaroqsiz yoki muddati o\'tgan'
             }, status=401)
         
-        # TARIFF
+        # ========================================
+        # 2. TARIFF CHECK
+        # ========================================
         tariff = get_object_or_404(Tariff, id=tariff_id, is_active=True)
         
-        # ORDER
+        # ========================================
+        # 3. ORDER YARATISH
+        # ========================================
         order = PaymentTransaction.objects.create(
             user=user,
             tariff=tariff,
-            amount=int(tariff.price * 100),
+            amount=int(tariff.price * 100),  # tiyin
             provider='click',
             status='pending'
         )
-
-        logger.info(f"[CLICK] Order yaratildi: {order.order_id}, User: {user.phone_number}, Amount: {order.amount}")
         
+        logger.info(
+            f"[CLICK] Order: {order.order_id}, "
+            f"User: {user.id}, "
+            f"Tariff: {tariff.name}, "
+            f"Amount: {order.amount} tiyin"
+        )
+        
+        # ========================================
+        # 4. ✅ YANGI TOKEN YARATISH (to'lovdan keyin uchun)
+        # ========================================
         try:
-            # Return URL
-            site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
-            return_url = f"{site_url}/"
+            # Refresh token yaratish
+            refresh = RefreshToken.for_user(user)
+            new_access_token = str(refresh.access_token)
+            new_refresh_token = str(refresh)
             
-            # Click payment URL
+            logger.info(f"[CLICK] New tokens generated for user {user.id}")
+            
+            # ========================================
+            # 5. ✅ RETURN URL WITH TOKENS
+            # ========================================
+            site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
+            
+            # ✅ TOKEN NI URL GA QO'SHISH
+            return_url = (
+                f"{site_url}/?payment_status=success"
+                f"&access_token={new_access_token}"
+                f"&refresh_token={new_refresh_token}"
+            )
+            
+            logger.info(f"[CLICK] Return URL: {return_url[:100]}...")
+            
+            # ========================================
+            # 6. CLICK PAYMENT URL
+            # ========================================
             payment_url = click_up.initializer.generate_pay_link(
                 id=order.order_id,
                 amount=int(tariff.price * 100),
-                return_url=return_url
+                return_url=return_url  # ← TOKEN BILAN!
             )
             
             logger.info(f"[CLICK] Redirect: {payment_url}")
@@ -97,45 +140,30 @@ class ClickPayView(APIView):
             return redirect(payment_url)
             
         except Exception as e:
-            logger.error(f"[CLICK ERROR] {e}")
+            logger.error(f"[CLICK ERROR] {e}", exc_info=True)
             order.status = 'failed'
             order.save()
             
-            from rest_framework.response import Response
-            return Response({'success': False, 'error': str(e)}, status=500)
-
-
-# # payment_click/views.py - CUSTOM WEBHOOK
-
-import hashlib
-from django.http import JsonResponse
-from django.views.decorators.csrf import csrf_exempt
-from django.utils.decorators import method_decorator
-from django.views import View
-from django.conf import settings
-import logging
-
-logger = logging.getLogger('payment_click')
+            return Response({
+                'success': False,
+                'error': f'To\'lov tizimida xatolik: {str(e)}'
+            }, status=500)
 
 
 # ============================================
-# payment_click/views.py - SIGNATURE FIX
+# CLICK WEBHOOK (CUSTOM)
 # ============================================
 
 def verify_click_signature(params, secret_key):
     """
     Click signature verification
     
-    ACTION 0 (Prepare):
-    MD5(click_trans_id + service_id + secret_key + merchant_trans_id + amount + action + sign_time)
-    
-    ACTION 1 (Complete):
-    MD5(click_trans_id + service_id + secret_key + merchant_trans_id + merchant_prepare_id + amount + action + sign_time)
+    ACTION 0: click_trans_id + service_id + secret_key + merchant_trans_id + amount + action + sign_time
+    ACTION 1: click_trans_id + service_id + secret_key + merchant_trans_id + merchant_prepare_id + amount + action + sign_time
     """
     action = int(params.get('action', 0))
     
     if action == 0:
-        # ACTION 0: PREPARE
         sign_string = (
             f"{params.get('click_trans_id')}"
             f"{params.get('service_id')}"
@@ -146,13 +174,12 @@ def verify_click_signature(params, secret_key):
             f"{params.get('sign_time')}"
         )
     elif action == 1:
-        # ACTION 1: COMPLETE (includes merchant_prepare_id!)
         sign_string = (
             f"{params.get('click_trans_id')}"
             f"{params.get('service_id')}"
             f"{secret_key}"
             f"{params.get('merchant_trans_id')}"
-            f"{params.get('merchant_prepare_id')}"  # ← ADD THIS!
+            f"{params.get('merchant_prepare_id')}"
             f"{params.get('amount')}"
             f"{params.get('action')}"
             f"{params.get('sign_time')}"
@@ -167,24 +194,19 @@ def verify_click_signature(params, secret_key):
 @method_decorator(csrf_exempt, name='dispatch')
 class ClickWebhookAPIView(View):
     """
-    CUSTOM CLICK WEBHOOK (without click_up library)
+    CUSTOM CLICK WEBHOOK
     
     POST /api/click/webhook/
     """
     
     def post(self, request):
-        """Handle Click webhook"""
-        
-        # Get params
         params = request.POST.dict()
         
         logger.info("=" * 60)
         logger.info("[CLICK] ========== NEW WEBHOOK ==========")
         logger.info(f"[CLICK] Params: {params}")
         
-        # ========================================
-        # SIGNATURE VERIFICATION
-        # ========================================
+        # Signature verification
         if not verify_click_signature(params, settings.CLICK_SECRET_KEY):
             logger.error("[CLICK] ❌ Invalid signature!")
             return JsonResponse({
@@ -194,12 +216,10 @@ class ClickWebhookAPIView(View):
         
         logger.info("[CLICK] ✅ Signature valid")
         
-        # ========================================
-        # EXTRACT DATA
-        # ========================================
+        # Extract data
         action = int(params.get('action', 0))
         click_trans_id = params.get('click_trans_id')
-        order_id = params.get('merchant_trans_id')  # ← OUR order_id!
+        order_id = params.get('merchant_trans_id')
         amount = int(params.get('amount', 0))
         error = int(params.get('error', 0))
         
@@ -209,7 +229,7 @@ class ClickWebhookAPIView(View):
         logger.info(f"[CLICK] Error: {error}")
         
         # ========================================
-        # ACTION 0: PREPARE (CHECK)
+        # ACTION 0: PREPARE
         # ========================================
         if action == 0:
             logger.info("[CLICK] Action 0: PREPARE")
@@ -236,12 +256,11 @@ class ClickWebhookAPIView(View):
                         'error_note': 'Already paid'
                     })
                 
-                # Success
                 logger.info("[CLICK] ✅ Prepare OK")
                 return JsonResponse({
                     'click_trans_id': click_trans_id,
                     'merchant_trans_id': order_id,
-                    'merchant_prepare_id': order.pk,  # Django auto ID
+                    'merchant_prepare_id': order.pk,
                     'error': 0,
                     'error_note': 'Success'
                 })
@@ -254,12 +273,11 @@ class ClickWebhookAPIView(View):
                 })
         
         # ========================================
-        # ACTION 1: COMPLETE (PAYMENT)
+        # ACTION 1: COMPLETE
         # ========================================
         elif action == 1:
             logger.info("[CLICK] Action 1: COMPLETE")
             
-            # Error from Click?
             if error < 0:
                 logger.error(f"[CLICK] Click error: {error}")
                 return JsonResponse({
@@ -273,10 +291,9 @@ class ClickWebhookAPIView(View):
                     provider='click'
                 )
                 
-                logger.info(f"[CLICK] Order found: {order_id}")
+                logger.info(f"[CLICK] Order found: {order.pk}")
                 logger.info(f"[CLICK] Status: {order.status}")
                 
-                # Already paid?
                 if order.status == 'paid':
                     logger.info("[CLICK] ✅ Already paid (idempotent)")
                     return JsonResponse({
@@ -321,7 +338,6 @@ class ClickWebhookAPIView(View):
                     'error_note': f'Internal error: {str(e)}'
                 })
         
-        # Unknown action
         else:
             logger.error(f"[CLICK] Unknown action: {action}")
             return JsonResponse({
@@ -331,10 +347,6 @@ class ClickWebhookAPIView(View):
     
     def _activate_subscription(self, user, tariff):
         """Activate subscription"""
-        from django.utils import timezone
-        from datetime import timedelta
-        from tariffs.models import ClientTariff
-        
         now = timezone.now()
         
         logger.info(f"[SUBSCRIPTION] User: {user.phone_number}, Tariff: {tariff.name}")
