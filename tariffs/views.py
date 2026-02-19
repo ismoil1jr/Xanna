@@ -47,8 +47,8 @@ class TariffPurchaseView(APIView):
             "tariff": {
                 "id": tariff.id,
                 "name": tariff.name,
-                "price": int(tariff.price),  # ✅ So'mda (47000)
-                "price_formatted": f"{int(tariff.price):,} so'm".replace(',', ' '),  # ✅ "47 000 so'm"
+                "price": int(tariff.price * 100),  # ✅ So'mda (47000)
+                "price_formatted": f"{int(tariff.price * 100):,} so'm".replace(',', ' '),  # ✅ "47 000 so'm"
                 "duration_days": tariff.duration_days,
                 "duration_text": f"{tariff.duration_days} kun"
             },
