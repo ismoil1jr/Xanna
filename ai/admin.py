@@ -485,9 +485,8 @@ class DailyMotivationAdmin(admin.ModelAdmin):
 
 
 # ============================================
-# ai/admin.py - ADD MOTIVATION ADMIN
+# ai/admin.py - MOTIVATION ADMIN (SIMPLIFIED!)
 # ============================================
-# Add this to your existing ai/admin.py file
 
 from django.contrib import admin
 from django.utils.html import format_html
@@ -499,30 +498,32 @@ class MotivationAdmin(admin.ModelAdmin):
     """
     MOTIVATSIYA ADMIN
     
-    500 ta static motivatsion gap boshqarish
+    ✅ SODDA VERSIYA:
+    - Faqat text va is_active
+    - {user_name} placeholder avtomatik replace bo'ladi
     """
     
     list_display = [
         'id',
         'text_preview',
-        'gender_badge',
-        'category_badge',
+        'placeholder_badge',
         'is_active_badge',
-        'is_active',      
-        'order',
+        'is_active',
     ]
     
-    list_filter = ['gender', 'category', 'is_active']
+    list_filter = ['is_active', 'created_at']
     search_fields = ['text']
-    list_editable = ['order', 'is_active']  # ← OK!
-    ordering = ['order', 'id']
+    list_editable = ['is_active']
+    ordering = ['id']
     
     fieldsets = (
-        ('📝 Matn', {
-            'fields': ('text',)
+        ('💬 Motivatsiya Matni', {
+            'fields': ('text',),
+            'description': '✅ {user_name} ishlatish mumkin - avtomatik user ismiga almashadi!<br>'
+                          'Misol: "{user_name}, bugun D vitamini ichish vaqti!"'
         }),
         ('⚙️ Sozlamalar', {
-            'fields': ('gender', 'category', 'is_active', 'order')
+            'fields': ('is_active',)
         }),
         ('📅 Vaqt', {
             'fields': ('created_at',),
@@ -537,61 +538,41 @@ class MotivationAdmin(admin.ModelAdmin):
     # ========================================
     
     def text_preview(self, obj):
-        """Qisqa preview"""
+        """Matn preview"""
         text = obj.text[:100] if len(obj.text) > 100 else obj.text
         if len(obj.text) > 100:
             text += '...'
-        return format_html(
-            '<div style="max-width: 500px; line-height: 1.4;">{}</div>',
-            text
-        )
-    text_preview.short_description = 'Matn'
-    
-    def gender_badge(self, obj):
-        """Gender badge"""
-        colors = {
-            'female': '#ff1493',  # Pink
-            'male': '#1e90ff',    # Blue
-            'all': '#32cd32'      # Green
-        }
+        
+        # Highlight {user_name}
+        text_html = text.replace('{user_name}', '<strong style="color: #007bff; background: #e7f3ff; padding: 2px 6px; border-radius: 3px;">{user_name}</strong>')
         
         return format_html(
-            '<span style="background: {}; color: white; padding: 4px 10px; '
-            'border-radius: 4px; font-size: 11px; font-weight: bold;">{}</span>',
-            colors.get(obj.gender, '#999'),
-            obj.get_gender_display()
+            '<div style="max-width: 600px; line-height: 1.5;">{}</div>',
+            text_html
         )
-    gender_badge.short_description = '👤 Kim uchun'
+    text_preview.short_description = '💬 Matn'
     
-    def category_badge(self, obj):
-        """Category badge"""
-        colors = {
-            'success': '#28a745',
-            'beauty': '#ff69b4',
-            'health': '#20c997',
-            'happiness': '#ffc107',
-            'strength': '#dc3545',
-            'inspiration': '#17a2b8',
-            'love': '#e83e8c',
-            'confidence': '#6610f2',
-        }
-        
-        return format_html(
-            '<span style="background: {}; color: white; padding: 4px 10px; '
-            'border-radius: 4px; font-size: 11px;">{}</span>',
-            colors.get(obj.category, '#6c757d'),
-            obj.get_category_display()
-        )
-    category_badge.short_description = '📁 Kategoriya'
-    
-    def is_active_badge(self, obj):
-        """Active status badge"""
-        if obj.is_active:
+    def placeholder_badge(self, obj):
+        """Placeholder mavjudligi"""
+        if '{user_name}' in obj.text:
             return format_html(
-                '<span style="color: #28a745; font-weight: bold;">✅ Faol</span>'
+                '<span style="background: #28a745; color: white; padding: 4px 10px; '
+                'border-radius: 4px; font-size: 11px; font-weight: bold;">✅ SHAXSIY</span>'
             )
         return format_html(
-            '<span style="color: #6c757d;">❌ Nofaol</span>'
+            '<span style="background: #6c757d; color: white; padding: 4px 10px; '
+            'border-radius: 4px; font-size: 11px;">⚪ UMUMIY</span>'
+        )
+    placeholder_badge.short_description = '👤'
+    
+    def is_active_badge(self, obj):
+        """Status badge"""
+        if obj.is_active:
+            return format_html(
+                '<span style="color: #28a745; font-weight: bold; font-size: 16px;">✅</span>'
+            )
+        return format_html(
+            '<span style="color: #6c757d; font-size: 16px;">❌</span>'
         )
     is_active_badge.short_description = 'Status'
     
@@ -599,39 +580,59 @@ class MotivationAdmin(admin.ModelAdmin):
     # ACTIONS
     # ========================================
     
-    actions = ['activate_motivations', 'deactivate_motivations', 'set_female', 'set_male', 'set_all']
+    actions = ['activate_selected', 'deactivate_selected', 'add_placeholder']
     
-    def activate_motivations(self, request, queryset):
+    def activate_selected(self, request, queryset):
         """Aktivlashtirish"""
         count = queryset.update(is_active=True)
-        self.message_user(request, f'{count} ta motivatsiya aktivlashtirildi.')
-    activate_motivations.short_description = "✅ Tanlangan motivatsiyalarni aktivlashtirish"
+        self.message_user(request, f'✅ {count} ta motivatsiya aktivlashtirildi.')
+    activate_selected.short_description = "✅ Aktivlashtirish"
     
-    def deactivate_motivations(self, request, queryset):
+    def deactivate_selected(self, request, queryset):
         """Deaktivlashtirish"""
         count = queryset.update(is_active=False)
-        self.message_user(request, f'{count} ta motivatsiya deaktivatsiya qilindi.')
-    deactivate_motivations.short_description = "❌ Tanlangan motivatsiyalarni deaktivatsiya qilish"
+        self.message_user(request, f'❌ {count} ta motivatsiya deaktivatsiya qilindi.')
+    deactivate_selected.short_description = "❌ Deaktivatsiya qilish"
     
-    def set_female(self, request, queryset):
-        """Ayollar uchun"""
-        count = queryset.update(gender='female')
-        self.message_user(request, f'{count} ta motivatsiya "Ayol" ga o\'zgartirildi.')
-    set_female.short_description = "👩 Ayollar uchun qilish"
+    def add_placeholder(self, request, queryset):
+        """
+        {user_name} placeholder qo'shish
+        Faqat placeholder bo'lmaganlarga
+        """
+        count = 0
+        for obj in queryset:
+            if '{user_name}' not in obj.text:
+                # Birinchi so'zni {user_name} bilan almashtirish
+                words = obj.text.split()
+                if words:
+                    words[0] = '{user_name},'
+                    obj.text = ' '.join(words)
+                    obj.save()
+                    count += 1
+        
+        self.message_user(request, f'👤 {count} ta motivatsiyaga {{user_name}} qo\'shildi.')
+    add_placeholder.short_description = "👤 {user_name} qo'shish"
     
-    def set_male(self, request, queryset):
-        """Erkaklar uchun"""
-        count = queryset.update(gender='male')
-        self.message_user(request, f'{count} ta motivatsiya "Erkak" ga o\'zgartirildi.')
-    set_male.short_description = "👨 Erkaklar uchun qilish"
+    # ========================================
+    # FORM HELP TEXT
+    # ========================================
     
-    def set_all(self, request, queryset):
-        """Hammaga"""
-        count = queryset.update(gender='all')
-        self.message_user(request, f'{count} ta motivatsiya "Hammaga" ga o\'zgartirildi.')
-    set_all.short_description = "👥 Hammaga uchun qilish"
-
-
+    def get_form(self, request, obj=None, **kwargs):
+        """Form help text"""
+        form = super().get_form(request, obj, **kwargs)
+        
+        form.base_fields['text'].help_text = (
+            '<strong style="color: #28a745;">✅ {user_name} ishlatish mumkin!</strong><br><br>'
+            '<strong>Misol:</strong><br>'
+            '• {user_name}, bugun D vitamini ichish vaqti! 🌞<br>'
+            '• {user_name}, ertalab 10 daqiqa cho\'zish ajoyib boshlanish 🧘<br>'
+            '• {user_name}, bugun sen ajoyib narsalarga qodirsan! 🌟<br><br>'
+            '<strong>Natija (Ismoil uchun):</strong><br>'
+            '• Ismoil, bugun D vitamini ichish vaqti! 🌞'
+        )
+        
+        return form
+    
 
 # ============================================
 # USER STORY ADMIN (YANGI!)

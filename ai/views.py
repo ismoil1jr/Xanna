@@ -787,68 +787,106 @@ Har safar YANGI va UNIQUE matn ber.
 
 
 # ============================================
-# ai/views.py - ADD DAILY MOTIVATION VIEW
+# ai/views.py - DAILY MOTIVATION (FIXED!)
 # ============================================
-# Add this to your existing ai/views.py file
 
 import random
 import hashlib
+from django.utils import timezone
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+
 from .models import Motivation
+from .permissions import HasActiveSubscription
+
+
+import random
+import hashlib
+from django.utils import timezone
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated
+
+from .models import Motivation
+from .permissions import HasActiveSubscription
 
 
 class DailyMotivationView(APIView):
     """
-    KUNLIK MOTIVATSIYA (STATIC - AI emas!)
+    KUNLIK MOTIVATSIYA (SODDA!)
     
     GET /api/ai/daily-motivation/
     
-    Returns: 4 ta random motivatsiya (har kuni yangi, lekin bir kunda bir xil)
+    Returns: 4 ta random motivatsiya
+    - Har kuni YANGI 4 ta
+    - Lekin bir kun ichida BIR XIL 4 ta
+    - {user_name} → User ismiga almashadi
+    - Faqat obunali userlar uchun ✅
     """
     permission_classes = [IsAuthenticated, HasActiveSubscription]
     
     def get(self, request):
         user = request.user
         
-        # User gender
-        user_gender = getattr(user, 'gender', 'female')
+        # ========================================
+        # USER ISMINI OLISH
+        # ========================================
+        if hasattr(user, 'first_name') and user.first_name:
+            user_name = user.first_name
+        elif hasattr(user, 'get_full_name'):
+            full_name = user.get_full_name()
+            user_name = full_name.split()[0] if full_name else "Foydalanuvchi"
+        else:
+            user_name = "Foydalanuvchi"
         
-        # Today's date (for consistent daily randomization)
+        # ========================================
+        # BUGUNGI SANA (seed uchun)
+        # ========================================
         today = timezone.now().date()
         
-        # Seed based on user ID + today's date
-        # Bu har kuni bir xil 4 ta gap chiqaradi
-        # Lekin har kuni BOSHQA 4 ta
+        # Seed: user_id + today
+        # Har kuni YANGI, lekin bir kun ichida BIR XIL
         seed_string = f"{user.id}-{today}"
         seed = int(hashlib.md5(seed_string.encode()).hexdigest(), 16)
         
-        # Get motivations for user's gender
+        # ========================================
+        # MOTIVATIONS OLISH (FAQAT ACTIVE)
+        # ========================================
         motivations = list(
             Motivation.objects.filter(
-                is_active=True,
-                gender__in=[user_gender, 'all']
-            ).values('id', 'text', 'category')
+                is_active=True
+            ).values('id', 'text')
         )
         
         if len(motivations) < 4:
             return Response({
                 'success': False,
-                'error': 'Motivatsiyalar kam (kamida 4 ta kerak)'
+                'error': 'Bazada motivatsiyalar kam (kamida 4 ta kerak)'
             }, status=500)
         
-        # Random 4 ta (har kuni bir xil)
+        # ========================================
+        # RANDOM 4 TA (har kuni boshqa)
+        # ========================================
         random.seed(seed)
         daily_motivations = random.sample(motivations, min(4, len(motivations)))
+        
+        # ========================================
+        # ✅ {user_name} NI REPLACE QILISH
+        # ========================================
+        result = []
+        for m in daily_motivations:
+            text = m['text'].replace('{user_name}', user_name)
+            
+            result.append({
+                'id': m['id'],
+                'text': text
+            })
         
         return Response({
             'success': True,
             'date': str(today),
-            'count': len(daily_motivations),
-            'motivations': [
-                {
-                    'id': m['id'],
-                    'text': m['text'],
-                    'category': m['category']
-                }
-                for m in daily_motivations
-            ]
+            'user_name': user_name,
+            'count': len(result),
+            'motivations': result
         })

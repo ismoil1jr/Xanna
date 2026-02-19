@@ -336,68 +336,36 @@ class DailyMotivation(models.Model):
 
 class Motivation(models.Model):
     """
-    STATIC MOTIVATSION GAPLAR
+    STATIC MOTIVATSIYA (500 ta)
     
-    500 ta gap - har kuni random 4 ta
-    Ayol/Erkak uchun har xil
+    FAQAT:
+    - text (with {user_name} placeholder)
+    - is_active
+    
+    YO'Q:
+    - gender ❌
+    - category ❌
     """
+    
     text = models.TextField(
-        verbose_name="Motivatsiya matni",
-        help_text="Qisqa, iliq, kuchli gap (2-3 jumla)"
-    )
-    
-    gender = models.CharField(
-        max_length=10,
-        choices=[
-            ('female', 'Ayol'),
-            ('male', 'Erkak'),
-            ('all', 'Hammaga'),
-        ],
-        default='female',
-        verbose_name="Kim uchun"
-    )
-    
-    category = models.CharField(
-        max_length=50,
-        choices=[
-            ('success', 'Muvaffaqiyat'),
-            ('beauty', 'Go\'zallik'),
-            ('health', 'Salomatlik'),
-            ('happiness', 'Baxt'),
-            ('strength', 'Kuch'),
-            ('inspiration', 'Ilhom'),
-            ('love', 'Muhabbat'),
-            ('confidence', 'Ishonch'),
-        ],
-        default='inspiration',
-        verbose_name="Kategoriya"
+        help_text="Motivatsiya matni. {user_name} placeholder ishlatish mumkin"
     )
     
     is_active = models.BooleanField(
         default=True,
-        verbose_name="Faol"
+        help_text="Faol yoki faol emas"
     )
     
-    order = models.PositiveIntegerField(
-        default=0,
-        verbose_name="Tartib"
-    )
-    
-    created_at = models.DateTimeField(
-        auto_now_add=True,
-        verbose_name="Yaratilgan"
-    )
+    created_at = models.DateTimeField(auto_now_add=True)
     
     class Meta:
         verbose_name = "Motivatsiya"
         verbose_name_plural = "Motivatsiyalar"
-        ordering = ['order', 'id']
-        indexes = [
-            models.Index(fields=['gender', 'is_active']),
-        ]
+        ordering = ['id']
     
     def __str__(self):
-        return f"{self.text[:50]}... ({self.get_gender_display()})"
+        preview = self.text[:50]
+        return f"{self.id}. {preview}..."
 
 
 
