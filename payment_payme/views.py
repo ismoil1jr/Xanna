@@ -106,7 +106,7 @@ class PaymePayView(APIView):
             # ========================================
             # 5. ✅ RETURN URL WITH TOKENS
             # ========================================
-            site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz')
+            site_url = getattr(settings, 'SITE_URL', 'https://xannaweb-z82r.vercel.app/home')
             
             # ✅ TOKEN NI URL GA QO'SHISH
             return_url = (
