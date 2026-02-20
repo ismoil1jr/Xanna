@@ -81,7 +81,7 @@ INSTALLED_APPS = [
     "click_up",
 ]
 SITE_ID = 1
-SITE_URL = "https://xannaofficial.uz"  # Productionda o'zgartiring
+SITE_URL = "xannaweb-z82r.vercel.app"  # Productionda o'zgartiring
 
 # GROQ API (BEPUL!)
 
