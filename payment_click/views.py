@@ -118,7 +118,7 @@ class ClickPayView(APIView):
             
             # ✅ TOKEN NI URL GA QO'SHISH
             return_url = (
-                f"{site_url}/?payment_status=success"
+                f"{site_url}?payment_status=success"
                 f"&access_token={new_access_token}"
                 f"&refresh_token={new_refresh_token}"
             )

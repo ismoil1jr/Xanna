@@ -61,10 +61,9 @@ class AIService:
         
         # List of models to try (in order of preference)
         models_to_try = [
-            'gemini-2.0-flash-exp',
+            'gemini-2.0-flash-exp',  # ← NO prefix!
+            'gemini-1.5-flash-002',
             'gemini-1.5-flash',
-            'gemini-1.5-pro',
-            'gemini-pro-vision',
         ]
         
         # Try each model
@@ -72,36 +71,34 @@ class AIService:
             try:
                 print(f"🔵 Testing: {model_name}")
                 
-                # Quick test (text only)
-                test_config = GenerateContentConfig(
+                config = GenerateContentConfig(
                     temperature=0.7,
-                    max_output_tokens=100
+                    max_output_tokens=50
                 )
                 
                 test_response = self.gemini_client.models.generate_content(
-                    model=model_name,
-                    contents="Test",
-                    config=test_config
+                    model=model_name,  # ✅ NO "models/" prefix
+                    contents="Hi",
+                    config=config
                 )
                 
-                # If successful, use this model
                 if test_response.text:
                     self.gemini_model_name = model_name
-                    print(f"✅ GEMINI client initialized: {model_name}")
+                    print(f"✅ GEMINI: {model_name}")
                     break
                 
             except Exception as e:
-                print(f"❌ {model_name} failed: {str(e)[:80]}")
+                error_msg = str(e)[:100]
+                print(f"❌ {model_name}: {error_msg}")
                 continue
         
-        # Final check
         if not self.gemini_model_name:
-            print("\n❌ WARNING: No working Gemini model found!")
-            print("   Vision features will use fallback responses.")
+            print("\n❌ WARNING: No Gemini model works!")
+            print("   Using GROQ for all requests")
         else:
             print(f"\n✅ AI Service ready!")
-            print(f"   - Text: GROQ ({self.TEXT_MODEL})")
-            print(f"   - Vision: GEMINI ({self.gemini_model_name})")
+            print(f"   Text: GROQ ({self.TEXT_MODEL})")
+            print(f"   Vision: GEMINI ({self.gemini_model_name})")
     
     def ask(
         self,
