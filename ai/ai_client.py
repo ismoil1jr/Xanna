@@ -1,19 +1,19 @@
 # ============================================
-# ai/ai_client.py - COMPLETE HYBRID AI CLIENT
+# ai/ai_client.py - COMPLETE HYBRID AI CLIENT (FIXED!)
 # ============================================
 # GROQ: Fast text chat (free)
-# GEMINI: Image vision analysis (free)
+# GEMINI: Image vision analysis (free) - ✅ NEW SDK!
 # Auto-detects working models
 # ============================================
 
-import base64
+import io
 from groq import Groq
 from django.conf import settings
-
-# Google Gemini
-import google.generativeai as genai
 from PIL import Image
-import io
+
+# ✅ NEW GOOGLE GEMINI SDK
+from google import genai
+from google.genai.types import GenerateContentConfig, SafetySetting, HarmCategory, HarmBlockThreshold
 
 
 class AIService:
@@ -22,7 +22,7 @@ class AIService:
     
     Features:
     - GROQ for text chat (fast & reliable)
-    - GEMINI for vision (auto-detect working model)
+    - GEMINI for vision (auto-detect working model) ✅ NEW SDK
     - 100% admin system prompt enforcement
     - Multi-language support
     - Auto-retry on failures
@@ -45,69 +45,57 @@ class AIService:
         print("✅ GROQ client initialized (text chat)")
         
         # ========================================
-        # 2. GEMINI CLIENT (Vision) - AUTO DETECT
+        # 2. ✅ GEMINI CLIENT (Vision) - NEW SDK
         # ========================================
         google_key = getattr(settings, 'GOOGLE_API_KEY', None)
         if not google_key:
             raise Exception("❌ GOOGLE_API_KEY not found in settings!")
         
-        genai.configure(api_key=google_key)
+        # ✅ NEW: Create client
+        self.gemini_client = genai.Client(api_key=google_key)
         
         # Try to find working vision model
-        self.gemini_model = None
         self.gemini_model_name = None
         
         print("\n🔍 Searching for working Gemini vision model...")
         
         # List of models to try (in order of preference)
         models_to_try = [
-            'models/gemini-1.5-flash',
-            'models/gemini-1.5-pro',
-            'models/gemini-pro-vision',
-            'models/gemini-pro',
+            'gemini-2.0-flash-exp',
+            'gemini-1.5-flash',
+            'gemini-1.5-pro',
+            'gemini-pro-vision',
         ]
         
         # Try each model
         for model_name in models_to_try:
             try:
                 print(f"🔵 Testing: {model_name}")
-                test_model = genai.GenerativeModel(model_name)
                 
                 # Quick test (text only)
-                test_response = test_model.generate_content("Test")
+                test_config = GenerateContentConfig(
+                    temperature=0.7,
+                    max_output_tokens=100
+                )
+                
+                test_response = self.gemini_client.models.generate_content(
+                    model=model_name,
+                    contents="Test",
+                    config=test_config
+                )
                 
                 # If successful, use this model
-                self.gemini_model = test_model
-                self.gemini_model_name = model_name
-                print(f"✅ GEMINI client initialized: {model_name}")
-                break
+                if test_response.text:
+                    self.gemini_model_name = model_name
+                    print(f"✅ GEMINI client initialized: {model_name}")
+                    break
                 
             except Exception as e:
                 print(f"❌ {model_name} failed: {str(e)[:80]}")
                 continue
         
-        # If no model works, try listing available models
-        if not self.gemini_model:
-            print("\n🔍 Listing all available models for your API key:")
-            try:
-                for model in genai.list_models():
-                    if 'generateContent' in model.supported_generation_methods:
-                        print(f"   - {model.name}")
-                        
-                        # Try first available model
-                        if not self.gemini_model:
-                            try:
-                                self.gemini_model = genai.GenerativeModel(model.name)
-                                self.gemini_model_name = model.name
-                                print(f"✅ Using: {model.name}")
-                                break
-                            except:
-                                continue
-            except Exception as e:
-                print(f"❌ Failed to list models: {str(e)}")
-        
         # Final check
-        if not self.gemini_model:
+        if not self.gemini_model_name:
             print("\n❌ WARNING: No working Gemini model found!")
             print("   Vision features will use fallback responses.")
         else:
@@ -162,6 +150,8 @@ class AIService:
             
         except Exception as e:
             print(f"🔴 AI Error: {str(e)}")
+            import traceback
+            traceback.print_exc()
             raise Exception(f"AI Error: {str(e)}")
     
     def _ask_with_vision_gemini(
@@ -172,43 +162,94 @@ class AIService:
         images: list
     ) -> str:
         """
-        GEMINI vision analysis
+        ✅ GEMINI vision analysis (NEW SDK)
         
         Used for: User story, chat with images
         """
         
         # Check if Gemini available
-        if not self.gemini_model:
+        if not self.gemini_model_name:
             raise Exception("Gemini vision model not available. Please check API key.")
         
-        # Build full prompt
-        full_prompt = self._build_system_prompt(system_prompt, user_info)
-        full_prompt += "\n\n" + message
+        # Build full system prompt
+        full_system_prompt = self._build_system_prompt(system_prompt, user_info)
         
-        print(f"🔵 GEMINI prompt: {len(full_prompt)} chars")
+        print(f"🔵 GEMINI system prompt: {len(full_system_prompt)} chars")
         
-        # Prepare images
-        pil_images = []
+        # ========================================
+        # ✅ PREPARE IMAGES (NEW FORMAT)
+        # ========================================
+        image_parts = []
+        
         for img_file in images:
             try:
                 img_file.seek(0)
-                pil_img = Image.open(io.BytesIO(img_file.read()))
-                print(f"🔵 Image loaded: {pil_img.size}")
-                pil_images.append(pil_img)
+                
+                # Read as bytes
+                image_bytes = img_file.read()
+                
+                # Get mime type
+                mime_type = getattr(img_file, 'content_type', 'image/jpeg')
+                
+                print(f"🔵 Image: {len(image_bytes)} bytes, {mime_type}")
+                
+                # ✅ NEW: inline_data format
+                image_parts.append({
+                    "inline_data": {
+                        "mime_type": mime_type,
+                        "data": image_bytes
+                    }
+                })
+                
             except Exception as e:
                 print(f"🔴 Image load error: {str(e)}")
                 raise
         
-        # Generate content
-        content = [full_prompt] + pil_images
+        # ========================================
+        # ✅ BUILD CONTENTS (NEW FORMAT)
+        # ========================================
+        contents = [
+            {
+                "role": "user",
+                "parts": image_parts + [{"text": message}]
+            }
+        ]
         
+        # ========================================
+        # ✅ GENERATE CONFIG (NEW FORMAT)
+        # ========================================
+        config = GenerateContentConfig(
+            temperature=0.7,
+            max_output_tokens=2000,
+            system_instruction=full_system_prompt,  # ✅ NEW!
+            safety_settings=[
+                SafetySetting(
+                    category=HarmCategory.HARM_CATEGORY_HATE_SPEECH,
+                    threshold=HarmBlockThreshold.BLOCK_NONE
+                ),
+                SafetySetting(
+                    category=HarmCategory.HARM_CATEGORY_HARASSMENT,
+                    threshold=HarmBlockThreshold.BLOCK_NONE
+                ),
+                SafetySetting(
+                    category=HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
+                    threshold=HarmBlockThreshold.BLOCK_NONE
+                ),
+                SafetySetting(
+                    category=HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
+                    threshold=HarmBlockThreshold.BLOCK_NONE
+                ),
+            ]
+        )
+        
+        # ========================================
+        # ✅ GENERATE CONTENT (NEW SDK)
+        # ========================================
         try:
-            response = self.gemini_model.generate_content(
-                content,
-                generation_config={
-                    'temperature': 0.7,
-                    'max_output_tokens': 2000,
-                }
+            response = self.gemini_client.models.generate_content(
+                model=self.gemini_model_name,
+                contents=contents,
+                config=config
             )
             
             result = response.text
@@ -218,6 +259,8 @@ class AIService:
             
         except Exception as e:
             print(f"🔴 GEMINI API error: {str(e)}")
+            import traceback
+            traceback.print_exc()
             raise
     
     def _ask_text_only_groq(
@@ -275,6 +318,8 @@ class AIService:
             
         except Exception as e:
             print(f"🔴 GROQ API error: {str(e)}")
+            import traceback
+            traceback.print_exc()
             raise
     
     def _build_system_prompt(
