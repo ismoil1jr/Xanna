@@ -360,7 +360,7 @@ SECURE_SSL_REDIRECT = True
 # ============================================
 # CORS SOZLAMALARI
 # ============================================
-CORS_ALLOW_ALL_ORIGINS = False
+CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOWED_ORIGINS = [
