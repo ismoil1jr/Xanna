@@ -455,22 +455,14 @@ class AIService:
         
         return "\n".join(parts)
     
-    def generate_greeting(self, user_name: str, category_name: str) -> str:
-        """
-        Generate greeting message
-        
-        Args:
-            user_name: User's first name
-            category_name: Category name
-        
-        Returns:
-            Greeting message in Uzbek
-        """
+    def generate_greeting(user_name: str, category_title: str) -> str:
+        """Conversation title yaratish"""
         return (
             f"Assalomu alaykum, {user_name}! 👋\n\n"
-            f"Men sizning {category_name} bo'yicha shaxsiy yordamchingizman. "
+            f"Men sizning {category_title} bo'yicha shaxsiy yordamchingizman. "
             f"Sizga qanday yordam bera olaman?"
         )
+
 
 
 # ============================================

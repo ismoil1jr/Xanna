@@ -15,26 +15,28 @@ from datetime import timedelta
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
+    """Category Admin - PROFESSIONAL VERSION"""
+    
     list_display = (
         'image_preview',
-        'name_uz',
-        'name',
+        'title',          # ✅ Qisqa nom
+        'name_short',     # ✅ To'liq nom (qisqacha)
         'is_active_display',
         'order',
         'conversation_count',
     )
     
-    list_display_links = ('name_uz',)
+    list_display_links = ('title',)
     list_editable = ('order',)
     list_filter = ('is_active',)
-    search_fields = ('name', 'name_uz')
-    ordering = ('order', 'name_uz')
+    search_fields = ('title', 'name')
+    ordering = ('order', 'title')
     
     readonly_fields = ('image_preview_large', 'created_at', 'updated_at')
     
     fieldsets = (
         ('📝 Asosiy', {
-            'fields': ('name', 'name_uz', 'description'),
+            'fields': ('title', 'name', 'description'),
         }),
         ('🖼️ Rasm', {
             'fields': ('image', 'image_preview_large'),
@@ -50,6 +52,13 @@ class CategoryAdmin(admin.ModelAdmin):
             'classes': ('collapse',),
         }),
     )
+    
+    def name_short(self, obj):
+        """To'liq nom (qisqacha)"""
+        if len(obj.name) > 60:
+            return obj.name[:60] + '...'
+        return obj.name
+    name_short.short_description = 'To\'liq nom'
     
     def image_preview(self, obj):
         if obj.image:
@@ -104,6 +113,7 @@ class CategoryAdmin(admin.ModelAdmin):
             count=count
         )
     conversation_count.short_description = '💬 Suhbatlar'
+
 
 
 # ============================================

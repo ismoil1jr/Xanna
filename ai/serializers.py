@@ -7,7 +7,7 @@ from django.utils import timezone
 from datetime import timedelta
 
 class CategorySerializer(serializers.ModelSerializer):
-    """Category serializer with chat URL"""
+    """Category serializer - PROFESSIONAL VERSION"""
     
     chat_url = serializers.SerializerMethodField()
     quick_chat_url = serializers.SerializerMethodField()
@@ -17,14 +17,14 @@ class CategorySerializer(serializers.ModelSerializer):
         model = Category
         fields = [
             'id',
-            'name',
-            'name_uz',
+            'title',          # ✅ NEW: Qisqa nom
+            'name',           # ✅ FIXED: To'liq nom (o'zbekcha)
             'description',
             'image',
             'order',
             'is_active',
-            'chat_url',        # ← YANGI!
-            'quick_chat_url',  # ← YANGI!
+            'chat_url',
+            'quick_chat_url',
         ]
     
     def get_image(self, obj):
@@ -35,11 +35,11 @@ class CategorySerializer(serializers.ModelSerializer):
         return None
     
     def get_chat_url(self, obj):
-        """Full chat URL (with history)"""
+        """Full chat URL"""
         return f"/api/ai/chat/{obj.id}/"
     
     def get_quick_chat_url(self, obj):
-        """Quick chat URL (no history)"""
+        """Quick chat URL"""
         return f"/api/ai/quick-chat/{obj.id}/"
 
 

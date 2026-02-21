@@ -18,20 +18,23 @@ class Category(models.Model):
     """
     AI Chat kategoriyalari
     
-    Admin system_prompt orqali AI ga buyruq beradi.
-    Bu buyruq 1000% ishlaydi!
+    ✅ PROFESSIONAL VERSION:
+    - title: Qisqa nom (icon yonida)
+    - name: To'liq nom (o'zbekcha)
+    - No english names!
     """
-    name = models.CharField(
-        max_length=100,
-        unique=True,
-        verbose_name="Nomi (inglizcha)",
-        help_text="Masalan: psychologist, doctor, lawyer"
+    
+    title = models.CharField(
+        max_length=50,
+        verbose_name="Qisqa nom",
+        help_text="Icon yonida ko'rinadigan qisqa nom. Masalan: Psixolog, Shifokor"
     )
     
-    name_uz = models.CharField(
-        max_length=100,
-        verbose_name="Nomi (O'zbekcha)",
-        help_text="Masalan: Psixolog, Shifokor, Huquqshunos"
+    name = models.CharField(
+        max_length=200,
+        unique=True,
+        verbose_name="To'liq nom",
+        help_text="To'liq tavsifi. Masalan: Professional psixolog va hayot maslahatchisi"
     )
     
     description = models.TextField(
@@ -77,12 +80,12 @@ class Category(models.Model):
     )
 
     class Meta:
-        ordering = ['order', 'name_uz']
+        ordering = ['order', 'title']
         verbose_name = "Kategoriya"
         verbose_name_plural = "Kategoriyalar"
 
     def __str__(self):
-        return self.name_uz
+        return self.title
 
 
 class Conversation(models.Model):
