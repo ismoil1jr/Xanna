@@ -96,7 +96,7 @@ GROQ_API_KEY = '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'
 GROQ_TEXT_MODEL = 'llama-3.3-70b-versatile'
 
 # ✅ GOOGLE GEMINI (vision) - YANGI KEY!
-GOOGLE_API_KEY = 'AIzaSyAAUM-4UffilPEQ5W8yyK9oy-Kkh77fFtg'
+GOOGLE_API_KEY = 'AIzaSyBmEJJ9QsJuCCoNU37nM8U3I5fVe1MVf4k'
 
 # Boshqa modellar:
 # 'llama-3.3-70b-versatile'  - Eng yaxshi (tavsiya etiladi)
