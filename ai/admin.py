@@ -217,9 +217,9 @@ class ConversationAdmin(admin.ModelAdmin):
                 'style="border-radius: 4px; vertical-align: middle; margin-right: 8px;" />'
                 '{name}',
                 url=obj.category.image.url,
-                name=obj.category.name_uz
+                name=obj.category.title
             )
-        return obj.category.name_uz
+        return obj.category.title
     category_display.short_description = '📁 Kategoriya'
     
     def title_short(self, obj):

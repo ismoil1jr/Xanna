@@ -155,7 +155,7 @@ class Conversation(models.Model):
 
     def __str__(self):
         status = "🟢 Faol" if self.is_active else "⚪ Arxiv"
-        return f"{status} - {self.user.get_full_name()} - {self.category.name_uz}"
+        return f"{status} - {self.user.get_full_name()} - {self.category.title}"
     
     def save(self, *args, **kwargs):
         """Yangi conversation yaratilganda 2 soat qo'shish"""

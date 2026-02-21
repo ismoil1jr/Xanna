@@ -372,7 +372,7 @@ class QuickChatView(APIView):
             conversation = Conversation.objects.create(
                 user=user,
                 category=category,
-                title=f"{category.name_uz} - Chat",
+                title=f"{category.title} - Chat",
                 is_active=True
             )
             
@@ -381,7 +381,7 @@ class QuickChatView(APIView):
             # Salomlashish
             ai_service = get_ai_service()
             user_name = user_info.get('first_name') or user_info.get('full_name', 'Foydalanuvchi')
-            greeting = ai_service.generate_greeting(user_name, category.name_uz)
+            greeting = ai_service.generate_greeting(user_name, category.title)
             
             Message.objects.create(
                 conversation=conversation,
@@ -488,7 +488,7 @@ class QuickChatView(APIView):
                 "session_id": conversation.id,
                 "category": {
                     "id": category.id,
-                    "name": category.name_uz
+                    "name": category.title
                 },
                 
                 # ✅ EXPIRATION INFO
@@ -553,13 +553,13 @@ class ChatView(APIView):
         conversation = Conversation.objects.create(
             user=user,
             category=category,
-            title=f"{category.name_uz} bilan suhbat",
+            title=f"{category.title} bilan suhbat",
             is_active=True
         )
         
         # Salomlashish
         ai_service = get_ai_service()
-        greeting = ai_service.generate_greeting(user_name, category.name_uz)
+        greeting = ai_service.generate_greeting(user_name, category.title)
         
         Message.objects.create(
             conversation=conversation,

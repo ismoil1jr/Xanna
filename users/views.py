@@ -653,7 +653,7 @@ class HomeAPIView(APIView):
         categories_data = [
             {
                 "id": cat.id,
-                "name": cat.name_uz,
+                "name": cat.title,
                 "image": request.build_absolute_uri(cat.image.url) if cat.image else None,
                 "chat_url": f"/api/ai/quick-chat/{cat.id}/"
             }
