@@ -455,7 +455,7 @@ class AIService:
         
         return "\n".join(parts)
     
-    def generate_greeting(user_name: str, category_title: str) -> str:
+    def generate_greeting(self, user_name: str, category_title: str) -> str:
         """Conversation title yaratish"""
         return (
             f"Assalomu alaykum, {user_name}! 👋\n\n"
