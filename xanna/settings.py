@@ -29,7 +29,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-e!r9y(d$h^y(!x*x*)_ayp0ng=adr4mnh*i8^l#r)2(o5^io+1"
+SECRET_KEY = "django-insecure-e!r9y(d$h^y(!x*x*)_ayp0ng=adr4mnh*i8^l#r)2(o5^io+1SECRET_KEY.SECRET_KEY"
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False
@@ -81,7 +81,7 @@ INSTALLED_APPS = [
     "click_up",
 ]
 SITE_ID = 1
-SITE_URL = "https://xannaweb-z82r.vercel.app"  # Productionda o'zgartiring
+SITE_URL = "https://xannaweb-z82r.vercel.app/home"  # Productionda o'zgartiring
 
 # GROQ API (BEPUL!)
 
@@ -160,8 +160,8 @@ REST_FRAMEWORK = {
 
 
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(days=60),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=60),
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=10),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
 
     "AUTH_HEADER_TYPES": ("Bearer",),
     "AUTH_HEADER_NAME": "HTTP_AUTHORIZATION",
@@ -353,14 +353,14 @@ LOGGING = {
     },
 }
 
-SECURE_SSL_REDIRECT = False
+SECURE_SSL_REDIRECT = True
 
 
 
 # ============================================
 # CORS SOZLAMALARI
 # ============================================
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOWED_ORIGINS = [
