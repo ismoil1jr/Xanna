@@ -10,7 +10,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from django.utils import timezone
 from tariffs.models import Tariff, ClientTariff
 from ai.models import Category
-
+from ai.permissions import HasActiveSubscription
 from ai.models import Category, DailyMotivation
 from ai.ai_client import get_ai_service
 from datetime import timedelta
@@ -19,7 +19,8 @@ from .serializers import (
     RegisterSerializer, 
     MeSerializer, 
     ProfileUpdateSerializer,
-    ChangePasswordSerializer
+    ChangePasswordSerializer,
+    KontentSerializer
 )
 
 
@@ -737,3 +738,101 @@ VAZIFA:
             return response.strip()
         except:
             return f"{user_name}, bugun sen ajoyib narsalarga qodirsan!"
+        
+
+
+from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.pagination import PageNumberPagination
+from django.db.models import Q
+from .models import Kontent
+
+
+from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.pagination import PageNumberPagination
+from django.db.models import Q
+from .models import Kontent
+
+
+
+class KontentListView(ListAPIView):
+    """
+    KONTENT LIST
+    
+    GET /api/kontent/
+    
+    Query params:
+    - page: Page number (default: 1)
+    - page_size: Items per page (default: 12, max: 50)
+    - search: Search in title and description
+    
+    Response:
+    {
+        "count": 45,
+        "next": "http://...?page=2",
+        "previous": null,
+        "results": [
+            {
+                "id": 1,
+                "title": "...",
+                "description_preview": "...",
+                "image_url": "...",
+                "created_at": "2026-02-20T10:00:00Z",
+                "created_display": "20.02.2026"
+            },
+            ...
+        ]
+    }
+    """
+    permission_classes = [IsAuthenticated]
+    serializer_class = KontentSerializer
+    
+    def get_queryset(self):
+        """
+        Get all kontent, ordered by newest first
+        Optional search filter
+        """
+        queryset = Kontent.objects.all().order_by('-created_at')
+        
+        # Search
+        search = self.request.query_params.get('search')
+        if search:
+            queryset = queryset.filter(
+                Q(title__icontains=search) | 
+                Q(description__icontains=search)
+            )
+        
+        return queryset
+
+
+class KontentDetailView(RetrieveAPIView):
+    """
+    KONTENT DETAIL
+    
+    GET /api/kontent/<id>/
+    
+    Response:
+    {
+        "id": 1,
+        "title": "XANNA - Yangi AI yordamchi!",
+        "description": "Full text...",
+        "image": "/media/kontent/2026/02/photo.jpg",
+        "image_url": "https://xannaofficial.uz/media/kontent/2026/02/photo.jpg",
+        "telegram_link": "https://t.me/xanna_official",
+        "instagram_link": "https://instagram.com/xanna",
+        "youtube_link": "https://youtube.com/@xanna",
+        "created_at": "2026-02-20T10:00:00Z",
+        "created_display": "20 February 2026",
+        "has_social_links": true
+    }
+    """
+    permission_classes = [IsAuthenticated]
+    serializer_class = KontentSerializer
+    queryset = Kontent.objects.all()
+    lookup_field = 'id'
+    
+    def get_serializer_context(self):
+        """Add request to context for absolute URLs"""
+        context = super().get_serializer_context()
+        context['request'] = self.request
+        return context
+

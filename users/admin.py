@@ -5,7 +5,7 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.utils.html import format_html
 from django.utils import timezone
-from .models import User
+from .models import User, Kontent
 from tariffs.models import ClientTariff
 
 
@@ -351,3 +351,324 @@ class UserAdmin(BaseUserAdmin):
     
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related('groups')
+    
+
+
+
+# ============================================
+# users/admin.py - KONTENT ADMIN (SINGLE FILE)
+# ============================================
+
+# ... (existing User admin)
+
+
+# ============================================
+# KONTENT ADMIN
+# ============================================
+
+from .models import Kontent
+
+
+@admin.register(Kontent)
+class KontentAdmin(admin.ModelAdmin):
+    """
+    Kontent Admin Panel
+    
+    Single FileField for both image and video
+    Auto-detects type and shows appropriate preview
+    """
+    
+    # ==========================================
+    # LIST DISPLAY
+    # ==========================================
+    list_display = (
+        'media_preview_small',
+        'title_display',
+        'description_preview',
+        'media_type_badge',
+        'social_links_badges',
+        'created_display',
+    )
+    
+    list_display_links = ('title_display',)
+    
+    search_fields = ('title', 'description')
+    
+    list_filter = (
+        ('created_at', admin.DateFieldListFilter),
+    )
+    
+    ordering = ('-created_at',)
+    
+    readonly_fields = (
+        'created_at',
+        'media_preview_large',
+        'social_links_card',
+    )
+    
+    # ==========================================
+    # FIELDSETS
+    # ==========================================
+    fieldsets = (
+        ('📝 Asosiy ma\'lumotlar', {
+            'fields': (
+                'title',
+                'description',
+            ),
+        }),
+        ('🎬 Media', {
+            'fields': (
+                'media',
+                'media_preview_large',
+            ),
+            'description': '✅ Rasm (JPG, PNG, WEBP) yoki Video (MP4, MOV, AVI) yuklang'
+        }),
+        ('🌐 Ijtimoiy tarmoqlar', {
+            'fields': (
+                'telegram_link',
+                'instagram_link',
+                'youtube_link',
+                'social_links_card',
+            ),
+        }),
+        ('📅 Vaqt', {
+            'fields': ('created_at',),
+        }),
+    )
+    
+    list_per_page = 20
+    
+    # ==========================================
+    # MEDIA DISPLAYS
+    # ==========================================
+    
+    def media_preview_small(self, obj):
+        """Small media preview - auto-detect type"""
+        
+        if not obj.media:
+            return format_html(
+                '<div style="width: 80px; height: 80px; background: #e0e0e0; '
+                'border-radius: 8px; display: flex; align-items: center; '
+                'justify-content: center; color: #999; font-size: 24px;">📄</div>'
+            )
+        
+        # Video
+        if obj.is_video:
+            return format_html(
+                '<div style="width: 80px; height: 80px; '
+                'background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%); '
+                'border-radius: 8px; display: flex; align-items: center; '
+                'justify-content: center; color: white; font-size: 32px; '
+                'box-shadow: 0 2px 8px rgba(0,0,0,0.1);">🎥</div>'
+            )
+        
+        # Image
+        if obj.is_image:
+            return format_html(
+                '<img src="{url}" width="80" height="80" '
+                'style="border-radius: 8px; object-fit: cover; '
+                'box-shadow: 0 2px 8px rgba(0,0,0,0.1);" />',
+                url=obj.media.url
+            )
+        
+        # Unknown
+        return format_html(
+            '<div style="width: 80px; height: 80px; background: #ffc107; '
+            'border-radius: 8px; display: flex; align-items: center; '
+            'justify-content: center; color: white; font-size: 24px;">❓</div>'
+        )
+    media_preview_small.short_description = '🎬'
+    
+    def media_preview_large(self, obj):
+        """Large media preview - auto-detect type"""
+        
+        if not obj.media:
+            return format_html(
+                '<div style="background: #fff3cd; padding: 15px; '
+                'border-radius: 8px; border-left: 4px solid #ffc107;">'
+                '<span style="color: #856404;">⚠️ Media fayl yuklanmagan</span>'
+                '</div>'
+            )
+        
+        # Video
+        if obj.is_video:
+            return format_html(
+                '<div>'
+                '<h3 style="color: #2c3e50; margin-bottom: 10px;">🎥 Video</h3>'
+                '<video controls style="max-width: 600px; width: 100%; '
+                'border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.15);">'
+                '<source src="{url}" type="video/mp4">'
+                'Brauzer video ko\'rsatishni qo\'llab-quvvatlamaydi.'
+                '</video>'
+                '</div>',
+                url=obj.media.url
+            )
+        
+        # Image
+        if obj.is_image:
+            return format_html(
+                '<div>'
+                '<h3 style="color: #2c3e50; margin-bottom: 10px;">🖼️ Rasm</h3>'
+                '<img src="{url}" style="max-width: 600px; width: 100%; '
+                'border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.15);" />'
+                '</div>',
+                url=obj.media.url
+            )
+        
+        # Unknown
+        return format_html(
+            '<div style="background: #fff3cd; padding: 15px; '
+            'border-radius: 8px; border-left: 4px solid #ffc107;">'
+            '<span style="color: #856404;">⚠️ Noma\'lum fayl turi</span><br>'
+            '<a href="{url}" target="_blank">Faylni ochish</a>'
+            '</div>',
+            url=obj.media.url
+        )
+    media_preview_large.short_description = 'Media ko\'rinishi'
+    
+    def media_type_badge(self, obj):
+        """Media type badge"""
+        if not obj.media:
+            return format_html('<span style="color: #999;">—</span>')
+        
+        if obj.is_video:
+            return format_html(
+                '<span style="background: #ff6b6b; color: white; '
+                'padding: 4px 10px; border-radius: 12px; font-size: 11px; '
+                'font-weight: bold;">🎥 VIDEO</span>'
+            )
+        
+        if obj.is_image:
+            return format_html(
+                '<span style="background: #4caf50; color: white; '
+                'padding: 4px 10px; border-radius: 12px; font-size: 11px; '
+                'font-weight: bold;">🖼️ IMAGE</span>'
+            )
+        
+        return format_html(
+            '<span style="background: #ffc107; color: white; '
+            'padding: 4px 10px; border-radius: 12px; font-size: 11px;">❓</span>'
+        )
+    media_type_badge.short_description = 'Turi'
+    
+    # ==========================================
+    # TEXT DISPLAYS
+    # ==========================================
+    
+    def title_display(self, obj):
+        """Title"""
+        return format_html(
+            '<strong style="font-size: 14px; color: #2c3e50;">{title}</strong>',
+            title=obj.title
+        )
+    title_display.short_description = '📰 Sarlavha'
+    
+    def description_preview(self, obj):
+        """Description preview"""
+        desc = obj.description[:80]
+        if len(obj.description) > 80:
+            desc += '...'
+        
+        return format_html(
+            '<span style="color: #7f8c8d; font-size: 12px;">{text}</span>',
+            text=desc
+        )
+    description_preview.short_description = '📄 Tavsif'
+    
+    def created_display(self, obj):
+        """Created date"""
+        date_str = obj.created_at.strftime('%d.%m.%Y')
+        time_str = obj.created_at.strftime('%H:%M')
+        
+        return format_html(
+            '<div style="text-align: center;">'
+            '<div style="font-weight: bold; color: #2c3e50;">{date}</div>'
+            '<div style="font-size: 11px; color: #95a5a6;">{time}</div>'
+            '</div>',
+            date=date_str,
+            time=time_str
+        )
+    created_display.short_description = '📅 Sana'
+    
+    # ==========================================
+    # SOCIAL LINKS
+    # ==========================================
+    
+    def social_links_badges(self, obj):
+        """Social links badges"""
+        badges = []
+        
+        if obj.telegram_link:
+            badges.append(
+                '<span style="background: #0088cc; color: white; '
+                'padding: 3px 8px; border-radius: 12px; font-size: 11px; '
+                'display: inline-block; margin: 2px;">📱</span>'
+            )
+        
+        if obj.instagram_link:
+            badges.append(
+                '<span style="background: #e1306c; color: white; '
+                'padding: 3px 8px; border-radius: 12px; font-size: 11px; '
+                'display: inline-block; margin: 2px;">📷</span>'
+            )
+        
+        if obj.youtube_link:
+            badges.append(
+                '<span style="background: #ff0000; color: white; '
+                'padding: 3px 8px; border-radius: 12px; font-size: 11px; '
+                'display: inline-block; margin: 2px;">📹</span>'
+            )
+        
+        if not badges:
+            return format_html('<span style="color: #999;">—</span>')
+        
+        return format_html(''.join(badges))
+    social_links_badges.short_description = '🌐'
+    
+    def social_links_card(self, obj):
+        """Social links card"""
+        if not (obj.telegram_link or obj.instagram_link or obj.youtube_link):
+            return format_html(
+                '<div style="background: #f8f9fa; padding: 15px; '
+                'border-radius: 8px; border-left: 4px solid #dee2e6;">'
+                '<span style="color: #6c757d;">ℹ️ Ijtimoiy tarmoq havolalari yo\'q</span>'
+                '</div>'
+            )
+        
+        links = []
+        
+        if obj.telegram_link:
+            links.append(
+                f'<div style="margin-bottom: 8px;">'
+                f'<strong style="color: #0088cc;">📱 Telegram:</strong> '
+                f'<a href="{obj.telegram_link}" target="_blank" '
+                f'style="color: #0088cc; word-break: break-all;">{obj.telegram_link}</a>'
+                f'</div>'
+            )
+        
+        if obj.instagram_link:
+            links.append(
+                f'<div style="margin-bottom: 8px;">'
+                f'<strong style="color: #e1306c;">📷 Instagram:</strong> '
+                f'<a href="{obj.instagram_link}" target="_blank" '
+                f'style="color: #e1306c; word-break: break-all;">{obj.instagram_link}</a>'
+                f'</div>'
+            )
+        
+        if obj.youtube_link:
+            links.append(
+                f'<div style="margin-bottom: 8px;">'
+                f'<strong style="color: #ff0000;">📹 YouTube:</strong> '
+                f'<a href="{obj.youtube_link}" target="_blank" '
+                f'style="color: #ff0000; word-break: break-all;">{obj.youtube_link}</a>'
+                f'</div>'
+            )
+        
+        return format_html(
+            '<div style="background: #e8f5e9; padding: 15px; '
+            'border-radius: 8px; border-left: 4px solid #28a745;">'
+            '{links}'
+            '</div>',
+            links=''.join(links)
+        )
+    social_links_card.short_description = 'Havolalar'

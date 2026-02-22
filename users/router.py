@@ -11,6 +11,8 @@ from .views import (
     AccountDeactivateView,
     AccountDeleteView,
     HomeAPIView,
+    # Kontent,
+    KontentListView,
 )
 
 app_name = 'users'
@@ -48,4 +50,11 @@ urlpatterns = [
     # ==========================================
     path('me/deactivate/', AccountDeactivateView.as_view(), name='deactivate'),
     path('me/delete/', AccountDeleteView.as_view(), name='delete'),
+
+
+        # ==========================================
+    # KONTENT (PUBLIC - NO AUTH REQUIRED)
+    # ==========================================
+    path('kontent/', KontentListView.as_view(), name='kontent-list'),
+
 ]

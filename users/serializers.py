@@ -3,9 +3,12 @@
 # ============================================
 from rest_framework import serializers
 from django.utils import timezone
-from .models import User
+from .models import User, Kontent
 from tariffs.utils import get_active_subscription
 import re
+from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.pagination import PageNumberPagination
+from django.db.models import Q
 
 
 class RegisterSerializer(serializers.Serializer):
@@ -268,3 +271,68 @@ class ChangePasswordSerializer(serializers.Serializer):
                 "new_password": "Yangi parollar mos kelmadi"
             })
         return attrs
+    
+
+
+# ============================================
+# users/serializers.py - KONTENT SERIALIZER (SINGLE FILE)
+# ============================================
+
+# ... (existing serializers)
+
+
+# ============================================
+# KONTENT SERIALIZER
+# ============================================
+
+class KontentSerializer(serializers.ModelSerializer):
+    """
+    Kontent serializer
+    
+    Automatically detects if media is image or video
+    """
+    media_url = serializers.SerializerMethodField()
+    media_type = serializers.CharField(read_only=True)  # 'image' or 'video'
+    created_display = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = Kontent
+        fields = (
+            'id',
+            'title',
+            'description',
+            'media_url',
+            'media_type',  # ✅ 'image' or 'video'
+            'telegram_link',
+            'instagram_link',
+            'youtube_link',
+            'created_at',
+            'created_display',
+        )
+    
+    def get_media_url(self, obj):
+        """Full media URL"""
+        request = self.context.get('request')
+        if obj.media and request:
+            return request.build_absolute_uri(obj.media.url)
+        return None
+    
+    def get_created_display(self, obj):
+        """Human-readable date"""
+        return obj.created_at.strftime('%d.%m.%Y %H:%M')
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

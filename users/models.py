@@ -148,3 +148,96 @@ class User(AbstractBaseUser, PermissionsMixin):
                 (today.month, today.day) < (self.birth_date.month, self.birth_date.day)
             )
         return None
+    
+class Kontent(models.Model):
+    """
+    Kontent modeli - Blog/News
+    
+    Admin qo'yishi mumkin:
+    - Media file (Rasm YOKI Video) - bitta field!
+    - Title
+    - Description
+    - Social links
+    """
+    
+    # ✅ BITTA FIELD - rasm ham video ham!
+    media = models.FileField(
+        upload_to="kontent/%Y/%m/",
+        verbose_name="Media (Rasm yoki Video)",
+        help_text="Rasm: JPG, PNG, WEBP | Video: MP4, MOV, AVI"
+    )
+    
+    # Content
+    title = models.CharField(
+        max_length=355,
+        verbose_name="Sarlavha"
+    )
+    
+    description = models.TextField(
+        verbose_name="Tavsif"
+    )
+    
+    # Timestamp
+    created_at = models.DateTimeField(
+        auto_now_add=True,
+        verbose_name="Yaratilgan vaqti"
+    )
+    
+    # Social links
+    telegram_link = models.URLField(
+        blank=True,
+        null=True,
+        verbose_name="Telegram havolasi"
+    )
+    
+    instagram_link = models.URLField(
+        blank=True,
+        null=True,
+        verbose_name="Instagram havolasi"
+    )
+    
+    youtube_link = models.URLField(
+        blank=True,
+        null=True,
+        verbose_name="YouTube havolasi"
+    )
+    
+    class Meta:
+        verbose_name = "Kontent"
+        verbose_name_plural = "Kontentlar"
+        ordering = ['-created_at']
+    
+    def __str__(self):
+        return self.title
+    
+    @property
+    def is_video(self):
+        """Check if media is video"""
+        if not self.media:
+            return False
+        
+        video_extensions = ['.mp4', '.mov', '.avi', '.mkv', '.webm']
+        return any(self.media.name.lower().endswith(ext) for ext in video_extensions)
+    
+    @property
+    def is_image(self):
+        """Check if media is image"""
+        if not self.media:
+            return False
+        
+        image_extensions = ['.jpg', '.jpeg', '.png', '.gif', '.webp']
+        return any(self.media.name.lower().endswith(ext) for ext in image_extensions)
+    
+    @property
+    def media_type(self):
+        """Get media type"""
+        if self.is_video:
+            return 'video'
+        elif self.is_image:
+            return 'image'
+        return 'unknown'
+
+
+
+
+
