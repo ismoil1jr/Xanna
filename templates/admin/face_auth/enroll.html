@@ -1,0 +1,364 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}Yuz Qo'shish — Admin{% endblock %}
+{% block content_title %}<h1>Face ID — Yuz Qo'shish</h1>{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .enroll-layout {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 720px) { .enroll-layout { grid-template-columns: 1fr; } }
+
+  /* ─── Chap panel: foydalanuvchi tanlovi ─────────────────────────────── */
+  .user-list-panel {
+    border: 1px solid #e0e0e0; border-radius: 8px; overflow: hidden;
+    background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.06);
+  }
+  .user-list-panel h3 {
+    margin: 0; padding: 12px 16px;
+    background: #417690; color: #fff; font-size: 13px; font-weight: 700;
+  }
+  .user-list-panel ul { list-style: none; margin: 0; padding: 0; }
+  .user-list-panel li { border-bottom: 1px solid #f0f0f0; }
+  .user-list-panel li:last-child { border-bottom: none; }
+  .user-list-panel a {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 16px; font-size: 13px; color: #333;
+    text-decoration: none; transition: background .15s;
+  }
+  .user-list-panel a:hover { background: #f0f4f7; }
+  .user-list-panel a.active { background: #e8f4fd; font-weight: 700; color: #205070; }
+  .user-badge {
+    font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 600;
+  }
+  .user-badge.good  { background: #d4edda; color: #155724; }
+  .user-badge.warn  { background: #fff3cd; color: #856404; }
+  .user-badge.empty { background: #f8d7da; color: #721c24; }
+
+  /* ─── O'ng panel: kamera ─────────────────────────────────────────────── */
+  .camera-panel {
+    border: 1px solid #e0e0e0; border-radius: 8px;
+    background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    padding: 20px;
+  }
+  .camera-panel h3 { margin: 0 0 6px; font-size: 15px; color: #222; }
+  .target-user-sub { font-size: 13px; color: #666; margin-bottom: 16px; }
+
+  .info-box {
+    background: #e8f4fd; border-left: 4px solid #417690;
+    padding: 10px 14px; border-radius: 4px; font-size: 13px; margin-bottom: 16px;
+    line-height: 1.5;
+  }
+
+  /* Progress */
+  .sample-progress {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+  }
+  .sample-progress-bar-wrap {
+    flex: 1; background: #eee; border-radius: 4px; height: 8px; overflow: hidden;
+  }
+  .sample-progress-bar {
+    height: 8px; border-radius: 4px; background: #417690; transition: width .4s;
+  }
+  .sample-count-label { font-size: 13px; font-weight: 700; color: #417690; white-space: nowrap; }
+
+  /* Webcam */
+  #webcam-wrap {
+    position: relative; border-radius: 8px; overflow: hidden;
+    background: #000; line-height: 0; margin-bottom: 12px;
+  }
+  #webcam-wrap video { width: 100%; display: block; border-radius: 8px; }
+  #face-overlay {
+    position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center; pointer-events: none;
+  }
+  #face-box {
+    width: 150px; height: 190px;
+    border: 3px solid rgba(65,118,144,.7);
+    border-radius: 50% 50% 40% 40% / 40% 40% 60% 60%;
+    box-shadow: 0 0 0 9999px rgba(0,0,0,.35);
+    transition: border-color .3s;
+  }
+  #face-box.ok   { border-color: #28a745; }
+  #face-box.fail { border-color: #dc3545; }
+
+  .btn-row { display: flex; gap: 10px; margin-top: 4px; flex-wrap: wrap; }
+  .btn-snap {
+    flex: 1; padding: 10px; font-size: 14px; font-weight: 600;
+    background: #417690; color: #fff; border: none; border-radius: 6px;
+    cursor: pointer; transition: background .2s; min-width: 120px;
+  }
+  .btn-snap:hover    { background: #205070; }
+  .btn-snap:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-clear {
+    padding: 10px 16px; font-size: 13px; font-weight: 600;
+    background: transparent; color: #dc3545;
+    border: 1px solid #dc3545; border-radius: 6px; cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  .btn-clear:hover { background: #dc3545; color: #fff; }
+
+  #status-msg {
+    min-height: 22px; text-align: center; font-size: 13px;
+    color: #417690; margin-top: 8px; line-height: 1.4;
+  }
+  #status-msg.ok  { color: #28a745; font-weight: 600; }
+  #status-msg.err { color: #dc3545; }
+
+  /* Namunalar ro'yxati */
+  .samples-log { margin-top: 18px; }
+  .samples-log h4 { font-size: 13px; color: #555; margin-bottom: 8px; }
+  .samples-log ul { list-style: none; padding: 0; margin: 0; max-height: 180px; overflow-y: auto; }
+  .samples-log li {
+    padding: 5px 0; border-bottom: 1px solid #f0f0f0;
+    font-size: 12px; color: #444; display: flex; align-items: center; gap: 6px;
+  }
+  .samples-log li::before { content: "✓"; color: #28a745; font-weight: 700; }
+
+  .back-link { margin-top: 18px; }
+  .back-link a { color: #417690; font-size: 13px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="enroll-layout">
+
+  {# ─── Chap: foydalanuvchi ro'yxati ─────────────────────────────────────── #}
+  <div class="user-list-panel">
+    <h3>👤 Xodim tanlash</h3>
+    <ul>
+      {% for item in staff_users %}
+        {% with u=item count=item.sample_count rec=recommended %}
+        <li>
+          <a href="?user_id={{ u.id }}"
+             class="{% if selected_user and selected_user.id == u.id %}active{% endif %}">
+            <span>{{ u.get_full_name|default:u.phone_number }}</span>
+            {% if count >= rec %}
+              <span class="user-badge good">{{ count }} ✓</span>
+            {% elif count > 0 %}
+              <span class="user-badge warn">{{ count }}</span>
+            {% else %}
+              <span class="user-badge empty">0</span>
+            {% endif %}
+          </a>
+        </li>
+        {% endwith %}
+      {% empty %}
+        <li><a href="#">Staff foydalanuvchilar yo'q</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  {# ─── O'ng: kamera va enrollment ────────────────────────────────────────── #}
+  <div class="camera-panel">
+    {% if selected_user %}
+      <h3>Yuz qo'shish</h3>
+      <div class="target-user-sub">
+        Foydalanuvchi: <strong>{{ selected_user.get_full_name|default:selected_user.phone_number }}</strong>
+      </div>
+
+      <div class="info-box">
+        Yuzingizni doira ichiga tuting va <strong>📸 Namuna olish</strong> tugmasini bosing.<br>
+        Turli burchakdan va yorug'likda <strong>kamida {{ recommended }} ta namuna</strong> tavsiya etiladi.
+      </div>
+
+      <div class="sample-progress">
+        <div class="sample-progress-bar-wrap">
+          <div class="sample-progress-bar" id="progress-bar"
+               style="width: {% widthratio current_count recommended 100 %}%"></div>
+        </div>
+        <div class="sample-count-label">
+          <span id="count-num">{{ current_count }}</span> / {{ recommended }} ta
+        </div>
+      </div>
+
+      <div id="webcam-wrap" style="display:none">
+        <video id="webcam" autoplay playsinline muted></video>
+        <div id="face-overlay"><div id="face-box"></div></div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn-snap" id="btn-start">🎥 Kamerani ochish</button>
+        <button class="btn-snap" id="btn-snap" disabled>📸 Namuna olish</button>
+        <button class="btn-clear" id="btn-clear"
+          {% if not current_count %}style="opacity:.4;cursor:not-allowed" disabled{% endif %}>
+          🗑 O'chirish
+        </button>
+      </div>
+
+      <div id="status-msg"></div>
+
+      <div class="samples-log" id="samples-log"
+           {% if not current_count %}style="display:none"{% endif %}>
+        <h4>Saqlangan namunalar:</h4>
+        <ul id="sample-ul">
+          {# JS orqali dinamik qo'shiladi #}
+        </ul>
+      </div>
+
+    {% else %}
+      <div style="padding: 40px; text-align:center; color:#888">
+        Chap paneldan xodimni tanlang
+      </div>
+    {% endif %}
+
+    <div class="back-link">
+      <a href="{% url 'admin:face_auth_stafffaceembedding_changelist' %}">
+        ← Yuz Ma'lumotlari ro'yxatiga qaytish
+      </a>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block footer %}{{ block.super }}
+{% if selected_user %}
+<script>
+(function () {
+  "use strict";
+
+  const USER_ID     = {{ selected_user.id }};
+  const RECOMMENDED = {{ recommended }};
+
+  const btnStart  = document.getElementById("btn-start");
+  const btnSnap   = document.getElementById("btn-snap");
+  const btnClear  = document.getElementById("btn-clear");
+  const video     = document.getElementById("webcam");
+  const webcamWrap= document.getElementById("webcam-wrap");
+  const faceBox   = document.getElementById("face-box");
+  const statusEl  = document.getElementById("status-msg");
+  const countNum  = document.getElementById("count-num");
+  const progressBar = document.getElementById("progress-bar");
+  const sampleLog = document.getElementById("samples-log");
+  const sampleUl  = document.getElementById("sample-ul");
+  const clearBtn  = document.getElementById("btn-clear");
+
+  let stream    = null;
+  let snapCount = parseInt(countNum.textContent) || 0;
+
+  function setStatus(msg, cls = "") {
+    statusEl.textContent = msg;
+    statusEl.className   = cls;
+  }
+  function setBox(cls) { faceBox.className = cls; }
+  function updateProgress(count) {
+    countNum.textContent    = count;
+    progressBar.style.width = Math.min(100, (count / RECOMMENDED) * 100) + "%";
+    if (count > 0) { clearBtn.disabled = false; clearBtn.style.opacity = "1"; clearBtn.style.cursor = "pointer"; }
+    else           { clearBtn.disabled = true;  clearBtn.style.opacity = ".4";  clearBtn.style.cursor = "not-allowed"; }
+  }
+
+  function getCookie(name) {
+    const v = document.cookie.match('(^|;) ?' + name + '=([^;]*)(;|$)');
+    return v ? v[2] : null;
+  }
+
+  // ── Kamerani ochish ───────────────────────────────────────────────────────
+  btnStart.addEventListener("click", async () => {
+    if (stream) return;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }
+      });
+    } catch (err) {
+      setStatus("Kamera ochilmadi: " + err.message, "err");
+      return;
+    }
+    video.srcObject = stream;
+    await video.play();
+    webcamWrap.style.display = "";
+    btnStart.textContent = "🎥 Kamera yoqiq";
+    btnStart.disabled    = true;
+    btnSnap.disabled     = false;
+    setStatus("Yuzingizni doira ichiga tuting, keyin '📸 Namuna olish' tugmasini bosing.");
+  });
+
+  // ── Namuna olish ──────────────────────────────────────────────────────────
+  btnSnap.addEventListener("click", async () => {
+    if (!stream) return;
+    btnSnap.disabled = true;
+
+    const canvas = document.createElement("canvas");
+    canvas.width  = video.videoWidth  || 640;
+    canvas.height = video.videoHeight || 480;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    const b64 = canvas.toDataURL("image/jpeg", 0.9);
+
+    setBox(""); setStatus("Saqlanmoqda…");
+
+    try {
+      const res  = await fetch("/admin/face_auth/stafffaceembedding/enroll/save/", {
+        method:  "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken":  getCookie("csrftoken"),
+        },
+        body: JSON.stringify({ image: b64, user_id: USER_ID }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        setBox("ok");
+        setStatus("✓ " + data.message, "ok");
+        snapCount = data.count;
+        updateProgress(snapCount);
+
+        sampleLog.style.display = "";
+        const li = document.createElement("li");
+        li.textContent = "Namuna #" + snapCount + " — " + new Date().toLocaleTimeString();
+        sampleUl.appendChild(li);
+        sampleUl.scrollTop = sampleUl.scrollHeight;
+      } else {
+        setBox("fail");
+        setStatus("✗ " + data.error, "err");
+      }
+    } catch {
+      setBox("fail");
+      setStatus("Server xatosi", "err");
+    }
+
+    setTimeout(() => {
+      setBox("");
+      if (!statusEl.classList.contains("err")) setStatus("Yana namuna olish mumkin.");
+      btnSnap.disabled = false;
+    }, 1500);
+  });
+
+  // ── O'chirish ─────────────────────────────────────────────────────────────
+  btnClear.addEventListener("click", async () => {
+    if (snapCount === 0) return;
+    if (!confirm("Ushbu foydalanuvchining barcha yuz namunalarini o'chirasizmi?")) return;
+
+    try {
+      const res  = await fetch("/admin/face_auth/stafffaceembedding/delete-user-faces/", {
+        method:  "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken":  getCookie("csrftoken"),
+        },
+        body: JSON.stringify({ user_id: USER_ID }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        snapCount = 0;
+        updateProgress(0);
+        sampleUl.innerHTML   = "";
+        sampleLog.style.display = "none";
+        setStatus("Barcha namunalar o'chirildi.", "ok");
+      } else {
+        setStatus("O'chirishda xatolik: " + data.error, "err");
+      }
+    } catch {
+      setStatus("Server xatosi", "err");
+    }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

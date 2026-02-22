@@ -1,0 +1,225 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block title %}Yuz Ma'lumotlarini Qo'shish{% endblock %}
+{% block content_title %}<h1>Face ID — Yuz Qo'shish</h1>{% endblock %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+  .enroll-wrap   { max-width: 520px; }
+  .enroll-info   { background: #e8f4fd; border-left: 4px solid #417690;
+                   padding: 12px 16px; border-radius: 4px; margin-bottom: 20px; font-size: 14px; }
+  .counter-badge { display: inline-block; background: #417690; color: #fff;
+                   border-radius: 20px; padding: 4px 14px; font-size: 13px; margin-bottom: 16px; }
+  .counter-badge span { font-weight: 700; font-size: 16px; }
+
+  #webcam-wrap {
+    position: relative; border-radius: 8px; overflow: hidden;
+    background: #000; line-height: 0; margin-bottom: 12px;
+  }
+  #webcam-wrap video { width: 100%; display: block; border-radius: 8px; }
+  #face-overlay {
+    position: absolute; inset: 0; display: flex;
+    align-items: center; justify-content: center; pointer-events: none;
+  }
+  #face-box {
+    width: 160px; height: 200px;
+    border: 3px solid rgba(65,118,144,.7);
+    border-radius: 50% 50% 40% 40% / 40% 40% 60% 60%;
+    box-shadow: 0 0 0 9999px rgba(0,0,0,.35);
+    transition: border-color .3s;
+  }
+  #face-box.ok   { border-color: #28a745; }
+  #face-box.fail { border-color: #dc3545; }
+
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+
+  .btn-snap {
+    flex: 1; padding: 10px; border: none; border-radius: 6px;
+    background: #417690; color: #fff; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: background .2s;
+  }
+  .btn-snap:hover   { background: #205070; }
+  .btn-snap:disabled { opacity: .5; cursor: not-allowed; }
+
+  .btn-clear {
+    padding: 10px 18px; border: 1px solid #dc3545; border-radius: 6px;
+    background: transparent; color: #dc3545; font-size: 14px;
+    cursor: pointer; transition: background .2s, color .2s;
+  }
+  .btn-clear:hover { background: #dc3545; color: #fff; }
+
+  #status-msg {
+    min-height: 22px; text-align: center; font-size: 13px;
+    color: #417690; margin-top: 8px;
+  }
+  #status-msg.ok   { color: #28a745; }
+  #status-msg.err  { color: #dc3545; }
+
+  .sample-list {
+    margin-top: 20px; border-top: 1px solid #eee; padding-top: 16px;
+  }
+  .sample-list h3 { font-size: 14px; color: #555; margin-bottom: 8px; }
+  .sample-list ul { list-style: none; padding: 0; margin: 0; }
+  .sample-list li {
+    padding: 6px 0; border-bottom: 1px solid #f0f0f0;
+    font-size: 13px; color: #333; display: flex; align-items: center; gap: 6px;
+  }
+  .sample-list li::before { content: "✓"; color: #28a745; font-weight: 700; }
+
+  .back-link { margin-top: 20px; }
+  .back-link a { color: #417690; font-size: 13px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="enroll-wrap">
+
+  <div class="enroll-info">
+    <strong>Qanday ishlaydi?</strong><br>
+    Quyidagi kamerani oching, yuzingizni doira ichiga tuting va <em>Namuna olish</em> tugmasini bosing.
+    Kamida <strong>5–8 namuna</strong> saqlashingizni tavsiya etamiz — turli burchakdan, turli yorug'likda.
+  </div>
+
+  <div class="counter-badge">
+    Saqlangan namunalar: <span id="count-num">{{ current_count }}</span> ta
+  </div>
+
+  <div id="webcam-wrap" style="display:none">
+    <video id="webcam" autoplay playsinline muted></video>
+    <div id="face-overlay"><div id="face-box"></div></div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn-snap" id="btn-start">🎥 Kamerani ochish</button>
+    <button class="btn-snap" id="btn-snap" disabled>📸 Namuna olish</button>
+    <button class="btn-clear" id="btn-clear">🗑 Hammasini o'chirish</button>
+  </div>
+
+  <div id="status-msg"></div>
+
+  <div class="sample-list" id="sample-list" {% if not current_count %}style="display:none"{% endif %}>
+    <h3>Oxirgi namunalar:</h3>
+    <ul id="sample-ul">
+      {% for i in current_samples %}
+        <li>Namuna #{{ forloop.counter }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="back-link">
+    <a href="/admin/">← Admin paneliga qaytish</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block footer %}{{ block.super }}
+<script>
+(function () {
+  "use strict";
+
+  const btnStart  = document.getElementById("btn-start");
+  const btnSnap   = document.getElementById("btn-snap");
+  const btnClear  = document.getElementById("btn-clear");
+  const video     = document.getElementById("webcam");
+  const webcamWrap= document.getElementById("webcam-wrap");
+  const faceBox   = document.getElementById("face-box");
+  const statusEl  = document.getElementById("status-msg");
+  const countNum  = document.getElementById("count-num");
+  const sampleList= document.getElementById("sample-list");
+  const sampleUl  = document.getElementById("sample-ul");
+
+  let stream      = null;
+  let snapCount   = parseInt(countNum.textContent) || 0;
+
+  function setStatus(msg, cls = "") {
+    statusEl.textContent = msg;
+    statusEl.className   = cls;
+  }
+  function setBox(cls) { faceBox.className = cls; }
+
+  // ── Kamerani ochish ───────────────────────────────────────────────────────
+  btnStart.addEventListener("click", async () => {
+    if (stream) return;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }
+      });
+    } catch (err) {
+      setStatus("Kamera ochilmadi: " + err.message, "err");
+      return;
+    }
+    video.srcObject = stream;
+    await video.play();
+    webcamWrap.style.display = "";
+    btnStart.textContent = "🎥 Kamera yoqiq";
+    btnSnap.disabled     = false;
+    setStatus("Yuzingizni doira ichiga tuting va 'Namuna olish' tugmasini bosing.");
+  });
+
+  // ── Namuna olish ──────────────────────────────────────────────────────────
+  btnSnap.addEventListener("click", async () => {
+    if (!stream) return;
+
+    const canvas = document.createElement("canvas");
+    canvas.width  = video.videoWidth  || 640;
+    canvas.height = video.videoHeight || 480;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    const b64 = canvas.toDataURL("image/jpeg", 0.9);
+
+    btnSnap.disabled = true;
+    setBox(""); setStatus("Yuklanmoqda…");
+
+    try {
+      const res  = await fetch("/face-auth/enroll/", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ image: b64 }),
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        setBox("ok");
+        setStatus("✓ " + data.message, "ok");
+        snapCount = data.count;
+        countNum.textContent = snapCount;
+
+        // Ro'yxatga qo'shish
+        sampleList.style.display = "";
+        const li = document.createElement("li");
+        li.textContent = "Namuna #" + snapCount;
+        sampleUl.appendChild(li);
+      } else {
+        setBox("fail");
+        setStatus("✗ " + data.error, "err");
+      }
+    } catch {
+      setBox("fail");
+      setStatus("Server xatosi", "err");
+    }
+
+    setTimeout(() => { setBox(""); if (!statusEl.classList.contains("err")) setStatus("Yana namuna olish mumkin."); }, 1800);
+    btnSnap.disabled = false;
+  });
+
+  // ── Hammasini o'chirish ───────────────────────────────────────────────────
+  btnClear.addEventListener("click", async () => {
+    if (!confirm("Barcha yuz ma'lumotlarini o'chirasizmi?")) return;
+
+    try {
+      const res  = await fetch("/face-auth/enroll/", { method: "DELETE" });
+      const data = await res.json();
+      if (data.success) {
+        snapCount = 0;
+        countNum.textContent = "0";
+        sampleUl.innerHTML   = "";
+        sampleList.style.display = "none";
+        setStatus("Barcha namunalar o'chirildi.", "ok");
+      }
+    } catch {
+      setStatus("O'chirishda xatolik", "err");
+    }
+  });
+})();
+</script>
+{% endblock %}
