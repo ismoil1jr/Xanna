@@ -436,7 +436,7 @@ class QuickChatView(APIView):
         history = list(
             conversation.messages
             .exclude(id=user_message.id)
-            .order_by('-created_at')[:10]
+            .order_by('-created_at')[:5]
         )
         history.reverse()
         
@@ -651,7 +651,7 @@ class ChatView(APIView):
         history = list(
             conversation.messages
             .exclude(id=user_message.id)
-            .order_by('-created_at')[:20]
+            .order_by('-created_at')[:8]
         )
         history.reverse()
         

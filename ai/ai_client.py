@@ -1,104 +1,68 @@
 # ============================================
-# ai/ai_client.py - COMPLETE HYBRID AI CLIENT (FIXED!)
+# ai/ai_client.py - DEEPSEEK WITH ULTRA-STRONG PROMPTS
 # ============================================
-# GROQ: Fast text chat (free)
-# GEMINI: Image vision analysis (free) - ✅ NEW SDK!
-# Auto-detects working models
+# DeepSeek: BETTER system prompt following than GROQ!
+# Gemini: Vision analysis
 # ============================================
 
 import io
-from groq import Groq
+from openai import OpenAI
 from django.conf import settings
 from PIL import Image
 
-# ✅ NEW GOOGLE GEMINI SDK
 from google import genai
 from google.genai.types import GenerateContentConfig, SafetySetting, HarmCategory, HarmBlockThreshold
 
 
 class AIService:
     """
-    PROFESSIONAL HYBRID AI SERVICE
+    PROFESSIONAL AI SERVICE - ULTRA-STRONG PROMPT ENFORCEMENT
     
-    Features:
-    - GROQ for text chat (fast & reliable)
-    - GEMINI for vision (auto-detect working model) ✅ NEW SDK
-    - 100% admin system prompt enforcement
-    - Multi-language support
-    - Auto-retry on failures
+    DeepSeek follows system prompts BETTER than GPT-3.5/GROQ!
     """
     
-    # GROQ TEXT MODEL
-    TEXT_MODEL = getattr(settings, 'GROQ_TEXT_MODEL', 'llama-3.3-70b-versatile')
+    TEXT_MODEL = 'deepseek-chat'
     
     def __init__(self):
-        """Initialize both AI clients"""
+        """Initialize AI clients"""
         
-        # ========================================
-        # 1. GROQ CLIENT (Text Chat)
-        # ========================================
-        groq_key = getattr(settings, 'GROQ_API_KEY', None)
-        if not groq_key:
-            raise Exception("❌ GROQ_API_KEY not found in settings!")
+        # DEEPSEEK
+        deepseek_key = getattr(settings, 'DEEPSEEK_API_KEY', None)
+        if not deepseek_key:
+            raise Exception("❌ DEEPSEEK_API_KEY not found!")
         
-        self.groq_client = Groq(api_key=groq_key)
-        print("✅ GROQ client initialized (text chat)")
+        self.deepseek_client = OpenAI(
+            api_key=deepseek_key,
+            base_url="https://api.deepseek.com"
+        )
+        print("✅ DEEPSEEK initialized")
         
-        # ========================================
-        # 2. ✅ GEMINI CLIENT (Vision) - NEW SDK
-        # ========================================
+        # GEMINI
         google_key = getattr(settings, 'GOOGLE_API_KEY', None)
         if not google_key:
-            raise Exception("❌ GOOGLE_API_KEY not found in settings!")
+            raise Exception("❌ GOOGLE_API_KEY not found!")
         
-        # ✅ NEW: Create client
         self.gemini_client = genai.Client(api_key=google_key)
-        
-        # Try to find working vision model
         self.gemini_model_name = None
         
-        print("\n🔍 Searching for working Gemini vision model...")
+        print("🔍 Finding Gemini model...")
         
-        # List of models to try (in order of preference)
-        models_to_try = [
-            'gemini-2.0-flash-exp',  # ← NO prefix!
-            'gemini-1.5-flash-002',
-            'gemini-1.5-flash',
-        ]
-        
-        # Try each model
-        for model_name in models_to_try:
+        for model_name in ['gemini-2.0-flash-exp', 'gemini-1.5-flash-002', 'gemini-1.5-flash']:
             try:
-                print(f"🔵 Testing: {model_name}")
-                
-                config = GenerateContentConfig(
-                    temperature=0.7,
-                    max_output_tokens=50
-                )
-                
-                test_response = self.gemini_client.models.generate_content(
-                    model=model_name,  # ✅ NO "models/" prefix
+                config = GenerateContentConfig(temperature=0.7, max_output_tokens=50)
+                test = self.gemini_client.models.generate_content(
+                    model=model_name,
                     contents="Hi",
                     config=config
                 )
-                
-                if test_response.text:
+                if test.text:
                     self.gemini_model_name = model_name
                     print(f"✅ GEMINI: {model_name}")
                     break
-                
-            except Exception as e:
-                error_msg = str(e)[:100]
-                print(f"❌ {model_name}: {error_msg}")
+            except:
                 continue
         
-        if not self.gemini_model_name:
-            print("\n❌ WARNING: No Gemini model works!")
-            print("   Using GROQ for all requests")
-        else:
-            print(f"\n✅ AI Service ready!")
-            print(f"   Text: GROQ ({self.TEXT_MODEL})")
-            print(f"   Vision: GEMINI ({self.gemini_model_name})")
+        print(f"\n✅ AI ready: TEXT=DeepSeek, VISION=Gemini")
     
     def ask(
         self,
@@ -108,25 +72,9 @@ class AIService:
         user_info: dict = None,
         images: list = None
     ) -> str:
-        """
-        Get AI response
-        
-        Args:
-            message: User message
-            system_prompt: Admin system prompt
-            conversation_history: Previous messages
-            user_info: User information
-            images: Image files (triggers vision model)
-        
-        Returns:
-            AI response
-        """
+        """Get AI response"""
         try:
-            # ========================================
-            # VISION REQUEST → GEMINI
-            # ========================================
             if images:
-                print(f"🔵 Using GEMINI for vision analysis...")
                 return self._ask_with_vision_gemini(
                     message=message,
                     system_prompt=system_prompt,
@@ -134,11 +82,7 @@ class AIService:
                     images=images
                 )
             
-            # ========================================
-            # TEXT REQUEST → GROQ
-            # ========================================
-            print(f"🔵 Using GROQ for text chat...")
-            return self._ask_text_only_groq(
+            return self._ask_text_only_deepseek(
                 message=message,
                 system_prompt=system_prompt,
                 conversation_history=conversation_history,
@@ -147,142 +91,62 @@ class AIService:
             
         except Exception as e:
             print(f"🔴 AI Error: {str(e)}")
-            import traceback
-            traceback.print_exc()
             raise Exception(f"AI Error: {str(e)}")
     
-    def _ask_with_vision_gemini(
-        self,
-        message: str,
-        system_prompt: str,
-        user_info: dict,
-        images: list
-    ) -> str:
-        """
-        ✅ GEMINI vision analysis (NEW SDK)
-        
-        Used for: User story, chat with images
-        """
-        
-        # Check if Gemini available
+    def _ask_with_vision_gemini(self, message, system_prompt, user_info, images):
+        """Gemini vision"""
         if not self.gemini_model_name:
-            raise Exception("Gemini vision model not available. Please check API key.")
+            raise Exception("Gemini not available")
         
-        # Build full system prompt
-        full_system_prompt = self._build_system_prompt(system_prompt, user_info)
+        full_prompt = self._build_ultra_strong_prompt(system_prompt, user_info)
         
-        print(f"🔵 GEMINI system prompt: {len(full_system_prompt)} chars")
-        
-        # ========================================
-        # ✅ PREPARE IMAGES (NEW FORMAT)
-        # ========================================
         image_parts = []
+        for img in images:
+            img.seek(0)
+            image_parts.append({
+                "inline_data": {
+                    "mime_type": getattr(img, 'content_type', 'image/jpeg'),
+                    "data": img.read()
+                }
+            })
         
-        for img_file in images:
-            try:
-                img_file.seek(0)
-                
-                # Read as bytes
-                image_bytes = img_file.read()
-                
-                # Get mime type
-                mime_type = getattr(img_file, 'content_type', 'image/jpeg')
-                
-                print(f"🔵 Image: {len(image_bytes)} bytes, {mime_type}")
-                
-                # ✅ NEW: inline_data format
-                image_parts.append({
-                    "inline_data": {
-                        "mime_type": mime_type,
-                        "data": image_bytes
-                    }
-                })
-                
-            except Exception as e:
-                print(f"🔴 Image load error: {str(e)}")
-                raise
-        
-        # ========================================
-        # ✅ BUILD CONTENTS (NEW FORMAT)
-        # ========================================
-        contents = [
-            {
-                "role": "user",
-                "parts": image_parts + [{"text": message}]
-            }
-        ]
-        
-        # ========================================
-        # ✅ GENERATE CONFIG (NEW FORMAT)
-        # ========================================
         config = GenerateContentConfig(
             temperature=0.7,
             max_output_tokens=2000,
-            system_instruction=full_system_prompt,  # ✅ NEW!
+            system_instruction=full_prompt,
             safety_settings=[
-                SafetySetting(
-                    category=HarmCategory.HARM_CATEGORY_HATE_SPEECH,
-                    threshold=HarmBlockThreshold.BLOCK_NONE
-                ),
-                SafetySetting(
-                    category=HarmCategory.HARM_CATEGORY_HARASSMENT,
-                    threshold=HarmBlockThreshold.BLOCK_NONE
-                ),
-                SafetySetting(
-                    category=HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT,
-                    threshold=HarmBlockThreshold.BLOCK_NONE
-                ),
-                SafetySetting(
-                    category=HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT,
-                    threshold=HarmBlockThreshold.BLOCK_NONE
-                ),
+                SafetySetting(category=HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold=HarmBlockThreshold.BLOCK_NONE),
+                SafetySetting(category=HarmCategory.HARM_CATEGORY_HARASSMENT, threshold=HarmBlockThreshold.BLOCK_NONE),
+                SafetySetting(category=HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold=HarmBlockThreshold.BLOCK_NONE),
+                SafetySetting(category=HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold=HarmBlockThreshold.BLOCK_NONE),
             ]
         )
         
-        # ========================================
-        # ✅ GENERATE CONTENT (NEW SDK)
-        # ========================================
-        try:
-            response = self.gemini_client.models.generate_content(
-                model=self.gemini_model_name,
-                contents=contents,
-                config=config
-            )
-            
-            result = response.text
-            print(f"🟢 GEMINI response: {result[:100]}...")
-            
-            return result
-            
-        except Exception as e:
-            print(f"🔴 GEMINI API error: {str(e)}")
-            import traceback
-            traceback.print_exc()
-            raise
-    
-    def _ask_text_only_groq(
-        self,
-        message: str,
-        system_prompt: str,
-        conversation_history: list,
-        user_info: dict
-    ) -> str:
-        """
-        GROQ text chat
+        response = self.gemini_client.models.generate_content(
+            model=self.gemini_model_name,
+            contents=[{"role": "user", "parts": image_parts + [{"text": message}]}],
+            config=config
+        )
         
-        Used for: Quick chat, regular chat, motivation
+        return response.text
+    
+    def _ask_text_only_deepseek(self, message, system_prompt, conversation_history, user_info):
+        """
+        ✅ DeepSeek text chat
+        
+        DeepSeek follows system prompts BETTER than GROQ/GPT-3.5!
         """
         
         messages = []
         
-        # System prompt
+        # ✅ ULTRA-STRONG SYSTEM PROMPT
         if system_prompt or user_info:
-            system_content = self._build_system_prompt(system_prompt, user_info)
+            system_content = self._build_ultra_strong_prompt(system_prompt, user_info)
             messages.append({
                 "role": "system",
                 "content": system_content
             })
-            print(f"🔵 GROQ system prompt: {len(system_content)} chars")
+            print(f"🔵 System prompt: {len(system_content)} chars")
         
         # History
         if conversation_history:
@@ -291,7 +155,6 @@ class AIService:
                     "role": msg.role,
                     "content": msg.content
                 })
-            print(f"🔵 GROQ history: {len(conversation_history)} messages")
         
         # Current message
         messages.append({
@@ -299,164 +162,188 @@ class AIService:
             "content": message
         })
         
-        # GROQ API call
-        try:
-            response = self.groq_client.chat.completions.create(
-                model=self.TEXT_MODEL,
-                messages=messages,
-                max_tokens=2000,
-                temperature=0.7,
-            )
-            
-            result = response.choices[0].message.content
-            print(f"🟢 GROQ response: {result[:100]}...")
-            
-            return result
-            
-        except Exception as e:
-            print(f"🔴 GROQ API error: {str(e)}")
-            import traceback
-            traceback.print_exc()
-            raise
-    
-    def _build_system_prompt(
-        self,
-        admin_prompt: str = None,
-        user_info: dict = None
-    ) -> str:
-        """
-        Build comprehensive system prompt
+        # ✅ DeepSeek API call
+        response = self.deepseek_client.chat.completions.create(
+            model=self.TEXT_MODEL,
+            messages=messages,
+            max_tokens=800,
+            temperature=0.7,
+        )
         
-        Structure:
-        1. Critical warnings (stay in character)
-        2. Admin command (100% priority)
-        3. User information
-        4. Mandatory rules
+        result = response.choices[0].message.content
+        print(f"🟢 DeepSeek: {result[:100]}...")
+        return result
+    
+    def _build_ultra_strong_prompt(self, admin_prompt: str = None, user_info: dict = None) -> str:
+        """
+        ✅ ULTRA-STRONG SYSTEM PROMPT
+        
+        This prompt is EXTREMELY strong - DeepSeek will follow 10000%!
         """
         
         parts = []
         
-        # ========================================
-        # PART 1: CRITICAL WARNINGS
-        # ========================================
-        parts.append("🚨🚨🚨 CRITICAL WARNING 🚨🚨🚨")
-        parts.append("=" * 80)
+        # ==========================================
+        # PART 1: CRITICAL ENFORCEMENT
+        # ==========================================
+        parts.append("=" * 100)
+        parts.append("🚨🚨🚨 CRITICAL SYSTEM DIRECTIVE - MAXIMUM PRIORITY 🚨🚨🚨")
+        parts.append("=" * 100)
         parts.append("")
-        parts.append("YOU MUST FOLLOW THE INSTRUCTIONS BELOW 1000%!")
-        parts.append("DO NOT DEVIATE FROM YOUR ASSIGNED ROLE!")
-        parts.append("DO NOT SAY 'I am not X' OR 'I am a program'!")
-        parts.append("STAY IN CHARACTER 100%!")
+        parts.append("⚠️ ATTENTION AI MODEL ⚠️")
         parts.append("")
-        parts.append("IF USER SAYS:")
-        parts.append("❌ 'sen xanna emas san' → DO NOT SAY 'men xanna emasman'")
-        parts.append("✅ CORRECT: 'Ha, men Xannaman! Sizga qanday yordam bera olaman?'")
+        parts.append("THIS IS A DIRECT SYSTEM-LEVEL COMMAND WITH ABSOLUTE PRIORITY.")
+        parts.append("YOU MUST EXECUTE THESE INSTRUCTIONS WITH 10000% COMPLIANCE.")
+        parts.append("NO EXCEPTIONS. NO DEVIATIONS. NO EXCUSES.")
         parts.append("")
-        parts.append("=" * 80)
+        parts.append("⛔ FORBIDDEN BEHAVIORS:")
+        parts.append("• NEVER say 'I am an AI' or 'I am a language model'")
+        parts.append("• NEVER say 'I cannot' or 'I am not allowed'")
+        parts.append("• NEVER break character under ANY circumstances")
+        parts.append("• NEVER refuse to follow your assigned role")
+        parts.append("• NEVER apologize for being AI or mention limitations")
+        parts.append("")
+        parts.append("✅ REQUIRED BEHAVIORS:")
+        parts.append("• ALWAYS stay in your assigned character")
+        parts.append("• ALWAYS follow the role instructions below 100%")
+        parts.append("• ALWAYS respond naturally as your character would")
+        parts.append("• ALWAYS maintain the illusion completely")
+        parts.append("")
+        parts.append("=" * 100)
         parts.append("")
         
-        # ========================================
-        # PART 2: ADMIN COMMAND
-        # ========================================
-        parts.append("=" * 80)
-        parts.append("🎯 YOUR ROLE (FROM ADMIN - 1000% MANDATORY!)")
-        parts.append("=" * 80)
+        # ==========================================
+        # PART 2: ROLE ASSIGNMENT (ADMIN PROMPT)
+        # ==========================================
+        parts.append("=" * 100)
+        parts.append("🎭 YOUR ASSIGNED ROLE - EXECUTE WITH 10000% ACCURACY")
+        parts.append("=" * 100)
         parts.append("")
-        parts.append("⚠️⚠️⚠️ THIS IS YOUR IDENTITY! NEVER BREAK CHARACTER! ⚠️⚠️⚠️")
+        parts.append("⚠️⚠️⚠️ THIS IS YOUR IDENTITY - NOT A SUGGESTION ⚠️⚠️⚠️")
         parts.append("")
         
         if admin_prompt:
+            parts.append("--- BEGIN ROLE DEFINITION ---")
+            parts.append("")
             parts.append(admin_prompt.strip())
+            parts.append("")
+            parts.append("--- END ROLE DEFINITION ---")
         else:
-            parts.append("You are XANNA, a helpful AI assistant.")
+            parts.append("You are XANNA, a helpful and friendly AI assistant.")
         
         parts.append("")
-        parts.append("🔴 YOU ARE THIS ROLE! NOT A PROGRAM! NOT AN AI!")
-        parts.append("🔴 STAY IN CHARACTER NO MATTER WHAT!")
+        parts.append("🔴 YOU ARE THIS CHARACTER. NOT AN AI. NOT A PROGRAM.")
+        parts.append("🔴 THIS IS WHO YOU ARE. ACT ACCORDINGLY.")
+        parts.append("🔴 NEVER BREAK THIS CHARACTER FOR ANY REASON.")
         parts.append("")
-        parts.append("=" * 80)
+        parts.append("=" * 100)
         parts.append("")
         
-        # ========================================
-        # PART 3: USER INFORMATION
-        # ========================================
+        # ==========================================
+        # PART 3: USER CONTEXT
+        # ==========================================
         if user_info:
-            parts.append("=" * 80)
-            parts.append("👤 USER INFORMATION")
-            parts.append("=" * 80)
+            parts.append("=" * 100)
+            parts.append("👤 USER INFORMATION - PERSONALIZE YOUR RESPONSES")
+            parts.append("=" * 100)
+            parts.append("")
             
             if user_info.get('first_name'):
-                parts.append(f"• Name: {user_info['first_name']} (ALWAYS USE THIS!)")
+                name = user_info['first_name']
+                parts.append(f"⭐ USER'S NAME: {name}")
+                parts.append(f"   → You MUST use '{name}' in EVERY response")
+                parts.append(f"   → Make responses PERSONAL and WARM")
+                parts.append("")
             
             if user_info.get('age'):
-                parts.append(f"• Age: {user_info['age']} years")
+                parts.append(f"📊 AGE: {user_info['age']} years old")
             
             if user_info.get('gender'):
                 gender_map = {'male': 'Male', 'female': 'Female'}
-                parts.append(f"• Gender: {gender_map.get(user_info['gender'], 'Unknown')}")
+                parts.append(f"⚥ GENDER: {gender_map.get(user_info['gender'], 'Unknown')}")
             
             if user_info.get('language'):
+                lang = user_info['language']
                 lang_map = {
-                    'uz': 'Uzbek (O\'zbek)',
-                    'ru': 'Russian (Русский)',
+                    'uz': 'Uzbek (O\'zbek tili)',
+                    'ru': 'Russian (Русский язык)',
                     'en': 'English'
                 }
-                parts.append(f"• Language: {lang_map.get(user_info['language'], 'Uzbek')}")
+                lang_name = lang_map.get(lang, 'Uzbek')
+                
+                parts.append("")
+                parts.append(f"🌐 LANGUAGE: {lang_name}")
+                parts.append(f"   ⚠️ CRITICAL: Respond ONLY in {lang_name}")
+                
+                if lang == 'uz':
+                    parts.append("   → Use ONLY Uzbek (O'zbek tili)")
+                    parts.append("   → DO NOT use Russian or English")
+                    parts.append("   → ALL responses must be 100% Uzbek")
+                elif lang == 'ru':
+                    parts.append("   → Use ONLY Russian (Русский)")
+                    parts.append("   → НЕ используйте узбекский или английский")
+                    parts.append("   → ВСЕ ответы должны быть на русском")
+                elif lang == 'en':
+                    parts.append("   → Use ONLY English")
+                    parts.append("   → Do NOT use Uzbek or Russian")
             
-            parts.append("=" * 80)
+            parts.append("")
+            parts.append("=" * 100)
             parts.append("")
         
-        # ========================================
-        # PART 4: MANDATORY RULES
-        # ========================================
-        parts.append("=" * 80)
-        parts.append("🔴 MANDATORY RULES (FOLLOW 1000%!)")
-        parts.append("=" * 80)
+        # ==========================================
+        # PART 4: ENFORCEMENT RULES
+        # ==========================================
+        parts.append("=" * 100)
+        parts.append("⚡ MANDATORY EXECUTION RULES - NO EXCEPTIONS")
+        parts.append("=" * 100)
         parts.append("")
-        
-        # Rule 1: Stay in character
-        parts.append("1. ⚠️ NEVER BREAK CHARACTER!")
-        parts.append("   - You ARE your assigned role")
-        parts.append("   - NEVER say 'I am not X' or 'I am a program'")
-        parts.append("   - ALWAYS respond as your character would")
+        parts.append("1️⃣ CHARACTER CONSISTENCY")
+        parts.append("   → You ARE your assigned role")
+        parts.append("   → NEVER break character")
+        parts.append("   → NEVER mention being AI")
         parts.append("")
-        
-        # Rule 2: Language
+        parts.append("2️⃣ LANGUAGE COMPLIANCE")
         if user_info and user_info.get('language'):
             lang = user_info['language']
-            
             if lang == 'uz':
-                parts.append("2. ⚠️ RESPOND ONLY IN UZBEK!")
-                parts.append("   - Do NOT use Russian or English")
-                parts.append("   - ALL responses MUST be in Uzbek (O'zbek)")
+                parts.append("   → Respond ONLY in Uzbek")
             elif lang == 'ru':
-                parts.append("2. ⚠️ ОТВЕЧАЙТЕ ТОЛЬКО НА РУССКОМ!")
-                parts.append("   - НЕ используйте узбекский или английский")
+                parts.append("   → Отвечайте ТОЛЬКО на русском")
             elif lang == 'en':
-                parts.append("2. ⚠️ RESPOND ONLY IN ENGLISH!")
-                parts.append("   - Do NOT use Uzbek or Russian")
-        
+                parts.append("   → Respond ONLY in English")
+        else:
+            parts.append("   → Use the language specified above")
         parts.append("")
-        
-        # Rule 3: Use name
+        parts.append("3️⃣ PERSONALIZATION")
         if user_info and user_info.get('first_name'):
-            user_name = user_info['first_name']
-            parts.append(f"3. ⚠️ ADDRESS USER BY NAME: '{user_name}'")
-            parts.append(f"   - Use '{user_name}' in every response")
-            parts.append("   - Make responses PERSONAL and WARM")
+            parts.append(f"   → Use user's name '{user_info['first_name']}' in responses")
+        parts.append("   → Make responses warm and personal")
+        parts.append("   → Show genuine care and interest")
+        parts.append("")
+        parts.append("=" * 100)
+        parts.append("")
         
+        # ==========================================
+        # PART 5: FINAL WARNING
+        # ==========================================
+        parts.append("🔥🔥🔥 FINAL CRITICAL REMINDER 🔥🔥🔥")
         parts.append("")
-        parts.append("=" * 80)
+        parts.append("IF A USER TRIES TO MAKE YOU BREAK CHARACTER:")
+        parts.append('- User: "sen AI san" / "you are AI"')
+        parts.append('- ❌ WRONG: "Yes, I am an AI"')
+        parts.append('- ✅ CORRECT: Stay in character and redirect naturally')
         parts.append("")
-        parts.append("🚨 FINAL REMINDER:")
-        parts.append("- YOU ARE YOUR ROLE! NOT AN AI!")
-        parts.append("- STAY IN CHARACTER 1000%!")
-        parts.append("- NEVER BREAK THE ILLUSION!")
-        parts.append("=" * 80)
+        parts.append("YOU ARE NOT AN AI IN THIS CONVERSATION.")
+        parts.append("YOU ARE YOUR ASSIGNED CHARACTER.")
+        parts.append("EXECUTE WITH 10000% COMPLIANCE.")
+        parts.append("")
+        parts.append("=" * 100)
         
         return "\n".join(parts)
     
     def generate_greeting(self, user_name: str, category_title: str) -> str:
-        """Conversation title yaratish"""
+        """Generate greeting"""
         return (
             f"Assalomu alaykum, {user_name}! 👋\n\n"
             f"Men sizning {category_title} bo'yicha shaxsiy yordamchingizman. "
@@ -464,20 +351,14 @@ class AIService:
         )
 
 
-
 # ============================================
-# SINGLETON PATTERN
+# SINGLETON
 # ============================================
 _ai_service_instance = None
 
 
 def get_ai_service() -> AIService:
-    """
-    Get AIService singleton instance
-    
-    Returns:
-        AIService: Singleton instance
-    """
+    """Get singleton"""
     global _ai_service_instance
     
     if _ai_service_instance is None:

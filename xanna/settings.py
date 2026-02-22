@@ -89,14 +89,22 @@ SITE_URL = "https://xannaweb-z82r.vercel.app/home"  # Productionda o'zgartiring
 # ==========================================
 # AI CONFIGURATION
 # ==========================================
+# ==========================================
+# AI SETTINGS - DEEPSEEK + GEMINI
+# ==========================================
+
+# ✅ DEEPSEEK (Text Chat) - CHEAP & QUALITY
+DEEPSEEK_API_KEY = 'sk-4ad3a37d4ac345c196c26996d70f9fbe'
+DEEPSEEK_MODEL = 'deepseek-chat'
+
+# ✅ GOOGLE GEMINI (Vision) - FREE
+GOOGLE_API_KEY = 'AIzaSyBmEJJ9QsJuCCoNU37nM8U3I5fVe1MVf4k'
 
 # GROQ (text chat)
 # GROQ (text chat)
 GROQ_API_KEY = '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'
 GROQ_TEXT_MODEL = 'llama-3.3-70b-versatile'
 
-# ✅ GOOGLE GEMINI (vision) - YANGI KEY!
-GOOGLE_API_KEY = 'AIzaSyBmEJJ9QsJuCCoNU37nM8U3I5fVe1MVf4k'
 
 # Boshqa modellar:
 # 'llama-3.3-70b-versatile'  - Eng yaxshi (tavsiya etiladi)
