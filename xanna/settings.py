@@ -66,7 +66,6 @@ INSTALLED_APPS = [
 
 
     # Local apps
-    "face_auth",
     "users",
     "order",
     "payment",

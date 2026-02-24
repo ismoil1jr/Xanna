@@ -45,10 +45,6 @@ urlpatterns = [
     # ==========================================
     path("api/shop/", include("shop.urls")),
 
-    # ==========================================
-    # FACE AUTH
-    # ==========================================
-    path("face-auth/", include("face_auth.urls")),
 
 
     # swagger
