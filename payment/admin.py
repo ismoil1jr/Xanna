@@ -1,8 +1,7 @@
 # ============================================
-# payment/admin.py - ULTIMATE PERFECT
-# ✅ FIXED: User display (no HTML in text)
-# ✅ FIXED: Tiyin → So'm (/100)
-# ✅ FIXED: Real money display
+# payment/admin.py - FINAL PERFECT
+# ✅ FIXED: Display tiyin AS som (no /100)
+# ✅ 47000 tiyin → 47 000 so'm display
 # ============================================
 from django.contrib import admin
 from django.utils.html import format_html
@@ -73,14 +72,13 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     
     list_per_page = 50
     
-    # Custom template
     change_list_template = 'admin/payment/paymenttransaction/change_list.html'
     
     # ==========================================
-    # ✅ FIXED USER DISPLAY
+    # USER DISPLAY
     # ==========================================
     def user_display(self, obj):
-        """✅ FIXED: Proper HTML rendering"""
+        """✅ User with photo/initials"""
         if not obj.user:
             return '—'
         
@@ -124,9 +122,10 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     tariff_display.short_description = 'Tarif'
     
     def amount_display(self, obj):
-        """✅ FIXED: Tiyin → So'm (/100)"""
-        amount_som = int(obj.amount / 100)  # ← DIVIDE by 100!
-        formatted = f'{amount_som:,}'.replace(',', ' ')
+        """✅ FIXED: Display tiyin AS som (no division!)"""
+        # obj.amount is already the value we want to show
+        # Just format it with spaces: 47000 → "47 000"
+        formatted = f'{int(obj.amount):,}'.replace(',', ' ')
         
         return format_html(
             '<span style="color: #28a745; font-weight: bold; font-size: 14px;">'
@@ -209,7 +208,7 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         
         paid_payments = PaymentTransaction.objects.filter(status='paid')
         
-        # Statistics
+        # Statistics (NO division, direct sum!)
         today_stats = paid_payments.filter(
             updated_at__gte=today_start
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
@@ -236,7 +235,7 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
             provider='click'
         ).aggregate(total=Sum('amount'), count=Count('order_id'))
         
-        # Chart data (last 7 days)
+        # Chart data (last 7 days) - NO division!
         chart_data = []
         chart_labels = []
         for i in range(6, -1, -1):
@@ -247,12 +246,12 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
                 updated_at__lt=day_end
             ).aggregate(total=Sum('amount'))['total'] or 0
             
-            chart_data.append(int(day_total / 100))  # ← /100 for so'm
+            chart_data.append(int(day_total))  # ✅ NO division!
             chart_labels.append(day.strftime('%d.%m'))
         
-        # Provider totals
-        payme_total = int((payme_stats['total'] or 0) / 100)  # ← /100
-        click_total = int((click_stats['total'] or 0) / 100)  # ← /100
+        # Provider totals - NO division!
+        payme_total = int(payme_stats['total'] or 0)  # ✅ NO division!
+        click_total = int(click_stats['total'] or 0)  # ✅ NO division!
         
         # Status counts
         status_data = {
@@ -262,50 +261,48 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
             'failed': PaymentTransaction.objects.filter(status='failed').count(),
         }
         
-        # ✅ Helper functions
-        def to_som(tiyin):
-            """Tiyin → So'm"""
-            return int(tiyin / 100) if tiyin else 0
-        
-        def format_money(amount):
-            """✅ NO K/M abbreviations, real numbers!"""
-            return f'{amount:,}'.replace(',', ' ')
+        # ✅ Helper functions (NO division!)
+        def format_amount(amount):
+            """Format amount with spaces (NO division)"""
+            if not amount:
+                return "0"
+            return f'{int(amount):,}'.replace(',', ' ')
         
         extra_context = extra_context or {}
         extra_context['payment_stats'] = {
             'today': {
-                'total': to_som(today_stats['total']),
-                'total_formatted': format_money(to_som(today_stats['total'])),
+                'total': int(today_stats['total'] or 0),
+                'total_formatted': format_amount(today_stats['total']),
                 'count': today_stats['count'] or 0,
             },
             'week': {
-                'total': to_som(week_stats['total']),
-                'total_formatted': format_money(to_som(week_stats['total'])),
+                'total': int(week_stats['total'] or 0),
+                'total_formatted': format_amount(week_stats['total']),
                 'count': week_stats['count'] or 0,
             },
             'month': {
-                'total': to_som(month_stats['total']),
-                'total_formatted': format_money(to_som(month_stats['total'])),
+                'total': int(month_stats['total'] or 0),
+                'total_formatted': format_amount(month_stats['total']),
                 'count': month_stats['count'] or 0,
             },
             'all': {
-                'total': to_som(all_stats['total']),
-                'total_formatted': format_money(to_som(all_stats['total'])),
+                'total': int(all_stats['total'] or 0),
+                'total_formatted': format_amount(all_stats['total']),
                 'count': all_stats['count'] or 0,
             },
             'pending': {
-                'total': to_som(pending_stats['total']),
-                'total_formatted': format_money(to_som(pending_stats['total'])),
+                'total': int(pending_stats['total'] or 0),
+                'total_formatted': format_amount(pending_stats['total']),
                 'count': pending_stats['count'] or 0,
             },
             'payme': {
                 'total': payme_total,
-                'total_formatted': format_money(payme_total),
+                'total_formatted': format_amount(payme_total),
                 'count': payme_stats['count'] or 0,
             },
             'click': {
                 'total': click_total,
-                'total_formatted': format_money(click_total),
+                'total_formatted': format_amount(click_total),
                 'count': click_stats['count'] or 0,
             },
         }
