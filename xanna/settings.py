@@ -81,7 +81,7 @@ INSTALLED_APPS = [
     "click_up",
 ]
 SITE_ID = 1
-SITE_URL = env.str("SITE_URL", default="https://xannaweb-z82r.vercel.app/home")
+SITE_URL = env.str("SITE_URL", default="https://xannaofficial.uz/home")
 
 # GROQ API (BEPUL!)
 
@@ -310,7 +310,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 
 
-FRONTEND_URL = env.str("FRONTEND_URL", default="https://xannaofficial.uz/")
+FRONTEND_URL = env.str("FRONTEND_URL", default="https://xannaofficial.uz")
 
 
 # ============================================
@@ -357,7 +357,7 @@ SECURE_SSL_REDIRECT = True
 # ============================================
 # CORS SOZLAMALARI
 # ============================================
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 
 CORS_ALLOWED_ORIGINS = [
@@ -370,6 +370,8 @@ CORS_ALLOWED_ORIGINS = [
     "https://test.paycom.uz",
     "http://localhost:3000",  # ← QO'SHING
     "http://127.0.0.1:3000",  # ← QO'SHING
+    "http://localhost:8000",  # ← QO'SHING
+    "http://localhost:5173"
 ]
 
 CORS_ALLOW_METHODS = [
@@ -419,5 +421,5 @@ USE_X_FORWARDED_HOST = True
 USE_X_FORWARDED_PORT = True
 
 SECURE_SSL_REDIRECT = False
-APPEND_SLASH = False
+APPEND_SLASH = True
 SECURE_REFERRER_POLICY = "same-origin"

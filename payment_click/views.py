@@ -114,7 +114,7 @@ class ClickPayView(APIView):
             # ========================================
             # 5. ✅ RETURN URL WITH TOKENS
             # ========================================
-            site_url = getattr(settings, 'SITE_URL', 'https://xannaweb-z82r.vercel.app/home')
+            site_url = getattr(settings, 'SITE_URL', 'https://xannaofficial.uz/home')
             
             # ✅ TOKEN NI URL GA QO'SHISH
             return_url = (

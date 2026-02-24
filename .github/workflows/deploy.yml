@@ -1,14 +1,29 @@
-name: Deploy Backend
+# ============================================
+# .github/workflows/deploy.yml
+# GITHUB ACTIONS - AUTO DEPLOY
+# ============================================
+
+name: Deploy to VPS
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main ]  # main branch ga push bo'lganda
+  workflow_dispatch:  # Manual trigger
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
     
     steps:
+    # ========================================
+    # 1. CHECKOUT CODE
+    # ========================================
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    # ========================================
+    # 2. DEPLOY TO SERVER VIA SSH
+    # ========================================
     - name: Deploy to VPS
       uses: appleboy/ssh-action@master
       with:
@@ -17,11 +32,60 @@ jobs:
         password: ${{ secrets.VPS_PASSWORD }}
         port: 22
         script: |
+          echo "🚀 Starting deployment..."
+          
+          # ==========================================
+          # BACKEND DEPLOY
+          # ==========================================
           cd /var/www/Xanna
+          
+          # Pull latest code
           git pull origin main
+          
+          # Activate virtual environment
           source venv/bin/activate
+          
+          # Install/update dependencies
           pip install -r requirements.txt --break-system-packages
+          
+          # Run migrations
           python manage.py migrate
+          
+          # Collect static files
           python manage.py collectstatic --noinput
+          
+          # Restart Gunicorn
           sudo systemctl restart gunicorn
+          
           echo "✅ Backend deployed!"
+          
+          # ==========================================
+          # FRONTEND DEPLOY
+          # ==========================================
+          cd /var/www/xannaweb
+          
+          # Pull latest code
+          git pull origin main
+          
+          # Install dependencies
+          npm install
+          
+          # Build
+          npm run build
+          
+          # Restart Nginx
+          sudo systemctl restart nginx
+          
+          echo "✅ Frontend deployed!"
+          echo "🎉 Deployment complete!"
+
+    # ========================================
+    # 3. NOTIFY (Optional)
+    # ========================================
+    - name: Notify success
+      if: success()
+      run: echo "✅ Deployment successful!"
+      
+    - name: Notify failure
+      if: failure()
+      run: echo "❌ Deployment failed!"
