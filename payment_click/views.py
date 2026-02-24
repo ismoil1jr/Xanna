@@ -1,5 +1,5 @@
 # ============================================
-# payment_click/views.py - COMPLETE WITH TOKEN
+# payment_click/views.py - SWAGGER COMPATIBLE
 # ============================================
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -8,10 +8,6 @@ from rest_framework_simplejwt.tokens import RefreshToken, AccessToken
 from django.shortcuts import get_object_or_404, redirect
 from django.conf import settings
 from django.utils import timezone
-from django.views.decorators.csrf import csrf_exempt
-from django.utils.decorators import method_decorator
-from django.views import View
-from django.http import JsonResponse
 from django.db import transaction
 from datetime import timedelta
 import hashlib
@@ -151,7 +147,7 @@ class ClickPayView(APIView):
 
 
 # ============================================
-# CLICK WEBHOOK (CUSTOM)
+# CLICK WEBHOOK (✅ DRF APIView)
 # ============================================
 
 def verify_click_signature(params, secret_key):
@@ -191,16 +187,25 @@ def verify_click_signature(params, secret_key):
     return expected_sign == params.get('sign_string')
 
 
-@method_decorator(csrf_exempt, name='dispatch')
-class ClickWebhookAPIView(View):
+class ClickWebhookAPIView(APIView):
     """
-    CUSTOM CLICK WEBHOOK
+    ✅ CLICK WEBHOOK (DRF APIView for Swagger)
     
     POST /api/click/webhook/
+    
+    Click payment system webhook handler.
+    Receives payment notifications from Click.
     """
+    permission_classes = [AllowAny]
+    authentication_classes = []  # No auth for webhooks
     
     def post(self, request):
-        params = request.POST.dict()
+        """
+        Handle Click webhook notifications
+        
+        Processes payment prepare (action=0) and complete (action=1) callbacks.
+        """
+        params = request.data if hasattr(request, 'data') else request.POST.dict()
         
         logger.info("=" * 60)
         logger.info("[CLICK] ========== NEW WEBHOOK ==========")
@@ -209,7 +214,7 @@ class ClickWebhookAPIView(View):
         # Signature verification
         if not verify_click_signature(params, settings.CLICK_SECRET_KEY):
             logger.error("[CLICK] ❌ Invalid signature!")
-            return JsonResponse({
+            return Response({
                 'error': -1,
                 'error_note': 'Invalid signature'
             })
@@ -243,7 +248,7 @@ class ClickWebhookAPIView(View):
                 # Amount check
                 if order.amount != amount:
                     logger.error(f"[CLICK] Amount mismatch: {order.amount} != {amount}")
-                    return JsonResponse({
+                    return Response({
                         'error': -2,
                         'error_note': 'Incorrect amount'
                     })
@@ -251,13 +256,13 @@ class ClickWebhookAPIView(View):
                 # Already paid?
                 if order.status == 'paid':
                     logger.info("[CLICK] Already paid")
-                    return JsonResponse({
+                    return Response({
                         'error': -4,
                         'error_note': 'Already paid'
                     })
                 
                 logger.info("[CLICK] ✅ Prepare OK")
-                return JsonResponse({
+                return Response({
                     'click_trans_id': click_trans_id,
                     'merchant_trans_id': order_id,
                     'merchant_prepare_id': order.pk,
@@ -267,7 +272,7 @@ class ClickWebhookAPIView(View):
                 
             except PaymentTransaction.DoesNotExist:
                 logger.error(f"[CLICK] Order not found: {order_id}")
-                return JsonResponse({
+                return Response({
                     'error': -5,
                     'error_note': 'Order not found'
                 })
@@ -280,7 +285,7 @@ class ClickWebhookAPIView(View):
             
             if error < 0:
                 logger.error(f"[CLICK] Click error: {error}")
-                return JsonResponse({
+                return Response({
                     'error': -9,
                     'error_note': 'Transaction cancelled'
                 })
@@ -296,7 +301,7 @@ class ClickWebhookAPIView(View):
                 
                 if order.status == 'paid':
                     logger.info("[CLICK] ✅ Already paid (idempotent)")
-                    return JsonResponse({
+                    return Response({
                         'click_trans_id': click_trans_id,
                         'merchant_trans_id': order_id,
                         'merchant_confirm_id': order.pk,
@@ -317,7 +322,7 @@ class ClickWebhookAPIView(View):
                     
                     logger.info("[CLICK] ✅✅✅ SUBSCRIPTION ACTIVE!")
                 
-                return JsonResponse({
+                return Response({
                     'click_trans_id': click_trans_id,
                     'merchant_trans_id': order_id,
                     'merchant_confirm_id': order.pk,
@@ -327,20 +332,20 @@ class ClickWebhookAPIView(View):
                 
             except PaymentTransaction.DoesNotExist:
                 logger.error(f"[CLICK] Order not found: {order_id}")
-                return JsonResponse({
+                return Response({
                     'error': -5,
                     'error_note': 'Order not found'
                 })
             except Exception as e:
                 logger.error(f"[CLICK] ❌ Error: {e}", exc_info=True)
-                return JsonResponse({
+                return Response({
                     'error': -9,
                     'error_note': f'Internal error: {str(e)}'
                 })
         
         else:
             logger.error(f"[CLICK] Unknown action: {action}")
-            return JsonResponse({
+            return Response({
                 'error': -3,
                 'error_note': 'Action not found'
             })
