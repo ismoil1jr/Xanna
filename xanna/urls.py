@@ -16,7 +16,7 @@ urlpatterns = [
     # ==========================================
     # ADMIN
     # ==========================================
-    path("admin/", admin.site.urls),
+    path("adminxannaff/", admin.site.urls),
     
     # ==========================================
     # AUTH (JWT)

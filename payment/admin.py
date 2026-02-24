@@ -1,12 +1,12 @@
 # ============================================
-# payment/admin.py - PROFESSIONAL ADMIN PANEL
-# WITH CHARTS & STATISTICS
+# payment/admin.py - PERFECT ADMIN PANEL
+# ✅ FIXED: Real money display (no K/M)
+# ✅ FIXED: Correct tiyin → som conversion
 # ============================================
 from django.contrib import admin
 from django.utils.html import format_html
 from django.utils import timezone
 from django.db.models import Sum, Count
-from django.db.models.functions import TruncDate
 from datetime import timedelta
 import json
 from .models import PaymentTransaction
@@ -69,24 +69,41 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
         }),
     )
     
-    list_per_page = 30
+    list_per_page = 50  # ✅ 50 payments per page
     
     # Custom template for changelist
     change_list_template = 'admin/payment/paymenttransaction/change_list.html'
     
     def user_display(self, obj):
-        if obj.user:
-            full_name = obj.user.get_full_name() if hasattr(obj.user, 'get_full_name') else ''
-            phone = obj.user.phone_number or ''
-            if full_name:
-                return format_html(
-                    '<strong>{name}</strong><br>'
-                    '<small style="color: #666;">{phone}</small>',
-                    name=full_name,
-                    phone=phone
-                )
-            return phone
-        return '—'
+        """✅ User with profile photo"""
+        if not obj.user:
+            return '—'
+        
+        # Profile photo or initials
+        if hasattr(obj.user, 'profile_image') and obj.user.profile_image:
+            photo_html = f'<img src="{obj.user.profile_image.url}" width="36" height="36" style="border-radius: 50%; object-fit: cover; margin-right: 10px; vertical-align: middle;" />'
+        else:
+            initial = obj.user.first_name[0].upper() if obj.user.first_name else '?'
+            photo_html = f'<div style="width: 36px; height: 36px; background: linear-gradient(135deg, #667eea, #764ba2); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: white; font-weight: bold; font-size: 14px; margin-right: 10px; vertical-align: middle;">{initial}</div>'
+        
+        # Name & phone
+        full_name = obj.user.get_full_name() if hasattr(obj.user, 'get_full_name') else ''
+        phone = obj.user.phone_number or ''
+        
+        if full_name:
+            return format_html(
+                '{photo}<div style="display: inline-block; vertical-align: middle;">'
+                '<strong style="display: block;">{name}</strong>'
+                '<small style="color: #666;">{phone}</small></div>',
+                photo=photo_html,
+                name=full_name,
+                phone=phone
+            )
+        return format_html(
+            '{photo}<span style="vertical-align: middle;">{phone}</span>',
+            photo=photo_html,
+            phone=phone
+        )
     user_display.short_description = 'Foydalanuvchi'
     
     def tariff_display(self, obj):
@@ -101,8 +118,10 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
     tariff_display.short_description = 'Tarif'
     
     def amount_display(self, obj):
-        amount_som = int(obj.amount / 100)
-        formatted = f'{obj.amount:,.0f}'  # ✅ To'g'ridan-to'g'ri
+        """✅ FIXED: Show real money in SOM"""
+        amount_som = int(obj.amount / 100)  # Tiyin → So'm
+        formatted = f'{amount_som:,}'.replace(',', ' ')  # Space separator
+        
         return format_html(
             '<span style="color: #28a745; font-weight: bold; font-size: 14px;">'
             '{amount} so\'m</span>',
@@ -225,7 +244,7 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
                 updated_at__lt=day_end
             ).aggregate(total=Sum('amount'))['total'] or 0
             
-            chart_data.append(int(day_total / 100))  # So'm ga o'girish
+            chart_data.append(int(day_total / 100))  # So'm
             chart_labels.append(day.strftime('%d.%m'))
         
         # Provider chart data (Payme vs Click)
@@ -238,54 +257,52 @@ class PaymentTransactionAdmin(admin.ModelAdmin):
             count = PaymentTransaction.objects.filter(status=status).count()
             status_data[status] = count
         
-        # Tiyin -> So'm (/ 100)
+        # ✅ FIXED: Real money formatting (no K/M abbreviations)
         def to_som(tiyin):
+            """Tiyin → So'm conversion"""
             if tiyin:
                 return int(tiyin / 100)
             return 0
         
-        def format_money(amount):
-            if amount >= 1000000:
-                return f"{amount/1000000:.1f}M"
-            elif amount >= 1000:
-                return f"{amount/1000:.0f}K"
-            return str(amount)
+        def format_money_real(amount):
+            """✅ Format with spaces, NO abbreviations"""
+            return f'{amount:,}'.replace(',', ' ')
         
         extra_context = extra_context or {}
         extra_context['payment_stats'] = {
             'today': {
                 'total': to_som(today_stats['total']),
-                'total_formatted': format_money(to_som(today_stats['total'])),
+                'total_formatted': format_money_real(to_som(today_stats['total'])),
                 'count': today_stats['count'] or 0,
             },
             'week': {
                 'total': to_som(week_stats['total']),
-                'total_formatted': format_money(to_som(week_stats['total'])),
+                'total_formatted': format_money_real(to_som(week_stats['total'])),
                 'count': week_stats['count'] or 0,
             },
             'month': {
                 'total': to_som(month_stats['total']),
-                'total_formatted': format_money(to_som(month_stats['total'])),
+                'total_formatted': format_money_real(to_som(month_stats['total'])),
                 'count': month_stats['count'] or 0,
             },
             'all': {
                 'total': to_som(all_stats['total']),
-                'total_formatted': format_money(to_som(all_stats['total'])),
+                'total_formatted': format_money_real(to_som(all_stats['total'])),
                 'count': all_stats['count'] or 0,
             },
             'pending': {
                 'total': to_som(pending_stats['total']),
-                'total_formatted': format_money(to_som(pending_stats['total'])),
+                'total_formatted': format_money_real(to_som(pending_stats['total'])),
                 'count': pending_stats['count'] or 0,
             },
             'payme': {
                 'total': payme_total,
-                'total_formatted': format_money(payme_total),
+                'total_formatted': format_money_real(payme_total),
                 'count': payme_stats['count'] or 0,
             },
             'click': {
                 'total': click_total,
-                'total_formatted': format_money(click_total),
+                'total_formatted': format_money_real(click_total),
                 'count': click_stats['count'] or 0,
             },
         }
