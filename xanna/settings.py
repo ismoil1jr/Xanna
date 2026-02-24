@@ -207,14 +207,15 @@ WSGI_APPLICATION = "xanna.wsgi.application"
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
+
 DATABASES = {
     "default": {
-        "ENGINE": env.str("DB_ENGINE", default="django.db.backends.postgresql"),
-        "NAME": env.str("DB_NAME", default="xanna_db"),
-        "USER": env.str("DB_USER", default="postgres"),
-        "PASSWORD": env.str("DB_PASSWORD", default="123"),
-        "HOST": env.str("DB_HOST", default="localhost"),
-        "PORT": env.str("DB_PORT", default="5432"),
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": "xanna_db",
+        "USER": "xanna_user",
+        "PASSWORD": "XannaDB2026!Strong",
+        "HOST": "localhost",
+        "PORT": "5432",
     }
 }
 
