@@ -29,10 +29,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-e!r9y(d$h^y(!x*x*)_ayp0ng=adr4mnh*i8^l#r)2(o5^io+1SECRET_KEY.SECRET_KEY"
+SECRET_KEY = env.str("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False
+DEBUG = env.bool("DEBUG", default=False)
 
 ALLOWED_HOSTS = ['*']
 
@@ -82,7 +82,7 @@ INSTALLED_APPS = [
     "click_up",
 ]
 SITE_ID = 1
-SITE_URL = "https://xannaweb-z82r.vercel.app/home"  # Productionda o'zgartiring
+SITE_URL = env.str("SITE_URL", default="https://xannaweb-z82r.vercel.app/home")
 
 # GROQ API (BEPUL!)
 
@@ -93,19 +93,15 @@ SITE_URL = "https://xannaweb-z82r.vercel.app/home"  # Productionda o'zgartiring
 
 # GROQ (text chat)
 # GROQ (text chat)
-GROQ_API_KEY = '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'
+GROQ_API_KEY = env.str("GROQ_API_KEY")
 GROQ_TEXT_MODEL = 'llama-3.3-70b-versatile'
 
-# ✅ GOOGLE GEMINI (vision) - YANGI KEY!
-GOOGLE_API_KEY = 'AIzaSyBmEJJ9QsJuCCoNU37nM8U3I5fVe1MVf4k'
+# GOOGLE GEMINI (vision)
+GOOGLE_API_KEY = env.str("GOOGLE_API_KEY")
 
-# Boshqa modellar:
-# 'llama-3.3-70b-versatile'  - Eng yaxshi (tavsiya etiladi)
-# 'llama-3.1-70b-versatile'  - Tez va yaxshi
-# 'mixtral-8x7b-32768'       - O'rta darajada# OpenAI API Key
-OPENAI_API_KEY = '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'
-OPENAI_API_KEY = 'deepseek/deepseek-chat'  # yoki boshqa model
-OPENAI_MODEL = 'gpt-3.5-turbo'
+# OpenAI / DeepSeek
+OPENAI_API_KEY = env.str("OPENAI_API_KEY")
+OPENAI_MODEL = env.str("OPENAI_MODEL", default="gpt-3.5-turbo")
 
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -118,16 +114,13 @@ AUTH_PASSWORD_VALIDATORS = [
 # ============================================
 # PAYME SOZLAMALARI
 # ============================================
-PAYME_ID = "69770a0b3e67b0fda21605fa"
-PAYME_KEY = "phDeSOpsyeiHc6u99K8pIbQ93yNpW1RVdjtY"  # TEST KEY
-
-# PRODUCTION uchun (tayyor bo'lganda):
-# PAYME_KEY = "phDeSOpsyeiHc6u99K8pIbQ93yNpW1RVdjtY"
+PAYME_ID = env.str("PAYME_ID")
+PAYME_KEY = env.str("PAYME_KEY")
 
 PAYME_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
 PAYME_AMOUNT_FIELD = "amount"
 PAYME_ACCOUNT_FIELD = "order_id"
-PAYTECH_LICENSE_API_KEY = "phDeSOpsyeiHc6u99K8pIbQ93yNpW1RVdjtY"
+PAYTECH_LICENSE_API_KEY = env.str("PAYTECH_LICENSE_API_KEY")
 PAYME_ONE_TIME_PAYMENT = True
 
 
@@ -135,10 +128,10 @@ PAYME_ONE_TIME_PAYMENT = True
 # ============================================
 # CLICK SOZLAMALARI (PRODUCTION KEYS)
 # ============================================
-CLICK_SERVICE_ID = "93691"           # ✅ Click'dan kelgan
-CLICK_MERCHANT_ID = "55114"          # ✅ Click'dan kelgan
-CLICK_SECRET_KEY = "Ydb2132vCtm"     # ✅ Click'dan kelgan
-CLICK_MERCHANT_USER_ID = "75860"     # ✅ Click'dan kelgan
+CLICK_SERVICE_ID = env.str("CLICK_SERVICE_ID")
+CLICK_MERCHANT_ID = env.str("CLICK_MERCHANT_ID")
+CLICK_SECRET_KEY = env.str("CLICK_SECRET_KEY")
+CLICK_MERCHANT_USER_ID = env.str("CLICK_MERCHANT_USER_ID")
 
 # Django Click Up package uchun
 CLICK_ACCOUNT_MODEL = "payment.models.PaymentTransaction"
@@ -217,8 +210,12 @@ WSGI_APPLICATION = "xanna.wsgi.application"
 
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
+        "ENGINE": env.str("DB_ENGINE", default="django.db.backends.postgresql"),
+        "NAME": env.str("DB_NAME", default="xanna_db"),
+        "USER": env.str("DB_USER", default="postgres"),
+        "PASSWORD": env.str("DB_PASSWORD", default="123"),
+        "HOST": env.str("DB_HOST", default="localhost"),
+        "PORT": env.str("DB_PORT", default="5432"),
     }
 }
 
@@ -253,8 +250,8 @@ SOCIALACCOUNT_PROVIDERS = {
             'access_type': 'online',
         },
         'APP': {
-            'client_id': '623601129043-qe5rm0llprefaohiv4fam8ucgoikbej7.apps.googleusercontent.com',
-            'secret': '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',
+            'client_id': env.str("GOOGLE_CLIENT_ID"),
+            'secret': env.str("GOOGLE_CLIENT_SECRET"),
             'key': ''
         }
     }
@@ -314,7 +311,7 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 
 
-FRONTEND_URL = 'https://xannaofficial.uz/'  # yoki 'http://localhost:3000'
+FRONTEND_URL = env.str("FRONTEND_URL", default="https://xannaofficial.uz/")
 
 
 # ============================================
