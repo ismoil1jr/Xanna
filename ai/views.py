@@ -128,15 +128,23 @@ class CategoryListView(APIView):
 # USER STORY VIEWS
 # ============================================
 
+# ============================================
+# ✅ IMPORT STATIC RESPONSES
+# ============================================
+from .static_ai_responses import get_random_ai_response
+
+
 class UserStoryView(APIView):
     """
-    KUNLIK STORY (Active)
+    KUNLIK STORY (FIXED!)
     
     GET /api/ai/story/
     - Faol story ni olish (24 soat ichida)
     
     POST /api/ai/story/
     - Yangi story yuklash (kuniga 1 ta)
+    - ✅ Gemini vision if works
+    - ✅ Random static response if fails
     """
     permission_classes = [IsAuthenticated, HasActiveSubscription]
     parser_classes = [MultiPartParser, FormParser]
@@ -194,17 +202,35 @@ class UserStoryView(APIView):
         story = serializer.save(user=user)
         
         # ========================================
-        # AI TAVSIYA GENERATSIYA (REAL IMAGE ANALYSIS!)
+        # ✅ USER ISMINI OLISH
         # ========================================
+        if hasattr(user, 'first_name') and user.first_name:
+            user_name = user.first_name
+        elif hasattr(user, 'get_full_name'):
+            full_name = user.get_full_name()
+            user_name = full_name.split()[0] if full_name else "Foydalanuvchi"
+        else:
+            user_name = "Foydalanuvchi"
+        
+        # ========================================
+        # ✅ AI TAVSIYA (TRY GEMINI, FALLBACK TO STATIC)
+        # ========================================
+        ai_response = None
+        used_static = False
+        
         try:
+            print(f"🔵 Trying GEMINI vision for user story...")
+            
             ai_service = get_ai_service()
             
-            # ✅ USER MA'LUMOTLARI (get_user_info ishlatish)
-            user_info = get_user_info(user)
-            user_name = user_info.get('first_name') or user_info.get('full_name', 'Foydalanuvchi')
+            # User info
+            user_info = {
+                'first_name': user_name,
+                'language': getattr(user, 'language', 'uz')
+            }
             
-            # ✅ PROFESSIONAL SYSTEM PROMPT
-            system_prompt = """
+            # System prompt
+            system_prompt = f"""
 Sen professional hayot maslahatchisi, stilist va salomatlik bo'yicha maslahatchi san.
 
 VAZIFA:
@@ -213,65 +239,45 @@ Rasmni DIQQAT BILAN tahlil qilib, quyidagi formatda javob ber:
 
 💖 [RASMDA KO'RGAN NARSALAR - Kiyim, rang, uslub, joy, kayfiyat. JUDA ANIQ VA SHAXSIY!]
 
-🌿 [SALOMATLIK/FAOLLIK - Rasmga asoslanib maslahat. Agar energik ko'rinsa - davom etish, agar charchagan bo'lsa - dam olish]
+🌿 [SALOMATLIK/FAOLLIK - Rasmga asoslanib maslahat]
 
-💊 [VITAMIN/OZUQA - Mavsumga va holatga qarab aniq tavsiya. Masalan: "Qish uchun C vitamini" yoki "Bahor uchun ko'proq meva"]
+💊 [VITAMIN/OZUQA - Mavsumga va holatga qarab]
 
-🚶 [KUNLIK HARAKAT - Bugun uchun KONKRET tavsiya. Masalan: "30 daqiqa yurish" yoki "15 daqiqa yoga"]
+🚶 [KUNLIK HARAKAT - Bugun uchun KONKRET tavsiya]
 
-MUHIM QOIDALAR:
-✅ RASMNI REAL TAHLIL QILING! (Kiyim, rang, joy, kayfiyatni aytib bering)
-✅ Har bir qator YANGI belgidan boshlaning (💖, 🌿, 💊, 🚶)
-✅ Foydalanuvchi ismini ALBATTA ishlatish
-✅ JUDA SHAXSIY va SAMIMIY bo'lsin
+MUHIM:
+✅ RASMNI REAL TAHLIL QILING!
+✅ {user_name} ismini ishlatish MAJBURIY
+✅ JUDA SHAXSIY va SAMIMIY
 ✅ FAQAT O'ZBEK TILIDA
-✅ Har safar UNIQUE va BOSHQACHA javob bering
-
-YOMON MISOL (generic):
-💖 Bugun sen ajoyib ko'rinyapsan!
-🌿 O'zingga ishon!
-
-YAXSHI MISOL (specific):
-💖 Bu rasmda sen qora ko'ylak va jins shim kiygansiz. Ranglar juda yaxshi mos kelibdi va professional ko'rinish yaratgan. Orqa fonda kitobxona ko'rinib turibdi - intellektual muhit!
-🌿 Rasmdan ko'rinib turibdiki, siz juda faol va energik odamsiz. Bu holatni saqlab qolish uchun har kuni ertalab 10 daqiqa cho'zish mashqlari qiling.
 """
             
-            # ✅ AI DAN JAVOB OLISH (RASM BILAN!)
-            print(f"🔵 DEBUG: Opening image for AI analysis...")
-            
+            # Try vision
             with story.image.open('rb') as img_file:
-                print(f"🔵 DEBUG: Image file opened: {story.image.name}")
-                print(f"🔵 DEBUG: Calling AI with vision model...")
-                
                 ai_response = ai_service.ask(
-                    message=f"Bu {user_name}ning bugungi rasmi. Rasmni DIQQAT BILAN tahlil qil va yuqoridagi formatda ANIQ tavsiya ber. Rasmda NIMANI ko'ryapsan? (kiyim, rang, joy, kayfiyat - BARCHASI MUHIM!)",
+                    message=f"Bu {user_name}ning bugungi rasmi. Rasmni tahlil qil va professional tavsiya ber.",
                     system_prompt=system_prompt,
                     user_info=user_info,
                     images=[img_file]
                 )
                 
-                print(f"🟢 DEBUG: AI Response received: {ai_response[:100]}...")
-            
-            # AI javobni saqlash
-            story.ai_response = ai_response.strip()
-            story.save(update_fields=['ai_response'])
-            
-            print(f"🟢 DEBUG: Story saved with AI response")
-            
+                print(f"🟢 GEMINI success: {ai_response[:100]}...")
+        
         except Exception as e:
-            # ✅ XATOLIK BO'LSA - LOG VA FALLBACK
-            print(f"🔴 DEBUG: AI Error: {str(e)}")
-            import traceback
-            traceback.print_exc()
+            print(f"🔴 GEMINI failed: {str(e)}")
+            print(f"🟡 Using STATIC AI response instead...")
             
-            # Fallback javob (lekin yaxshiroq)
-            story.ai_response = (
-                f"💖 {user_name}, bugun sen ajoyib ko'rinyapsan! Rasmingiz juda yoqimli.\n"
-                f"🌿 Bugun faol va energik ko'rinayapsan. Shu holatni saqlab qol!\n"
-                f"💊 Qish mavsumi uchun C va D vitaminlarini qabul qiling. Issiq choy ham foydali.\n"
-                f"🚶 Bugun 30 daqiqa yurish va 15 daqiqa cho'zish mashqlarini bajaring."
-            )
-            story.save(update_fields=['ai_response'])
+            # ========================================
+            # ✅ FALLBACK: STATIC RANDOM RESPONSE
+            # ========================================
+            ai_response = get_random_ai_response(user_name)
+            used_static = True
+            
+            print(f"🟢 STATIC response: {ai_response[:100]}...")
+        
+        # Save AI response
+        story.ai_response = ai_response.strip()
+        story.save(update_fields=['ai_response'])
         
         # Response
         serializer = UserStorySerializer(
@@ -282,8 +288,13 @@ YAXSHI MISOL (specific):
         return Response({
             'success': True,
             'message': 'Rasm yuklandi va AI tahlil qildi!',
-            'story': serializer.data
+            'story': serializer.data,
+            'debug': {
+                'used_static_response': used_static,
+                'ai_service': 'static' if used_static else 'gemini'
+            }
         }, status=status.HTTP_201_CREATED)
+
 
 
 class UserStoryHistoryView(APIView):

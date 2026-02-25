@@ -9,8 +9,10 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from django.urls import path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from django.contrib.sitemaps.views import sitemap
+from .sitemap import StaticViewSitemap
 
-
+sitemaps = {'static': StaticViewSitemap}
 
 urlpatterns = [
     # ==========================================
@@ -39,7 +41,8 @@ urlpatterns = [
     # ==========================================
     path('api/click/', include('payment_click.urls')),
     path('api/payme/', include('payment_payme.urls')),
-    
+
+    path('sitemap.xml', sitemap, {'sitemaps': sitemaps}, name='sitemap'),
     # ==========================================
     # OTHER
     # ==========================================
