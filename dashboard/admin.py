@@ -58,27 +58,14 @@ class DashboardAdmin(admin.ModelAdmin):
         try:
             from tariffs.models import ClientTariff
             
-            print("\n" + "="*60)
-            print("🔍 SUBSCRIPTION DEBUG")
-            print("="*60)
-            
             all_subs = ClientTariff.objects.all()
-            print(f"Total ClientTariff: {all_subs.count()}")
             
             # ========================================
             # ✅ DEBUG EACH SUBSCRIPTION
             # ========================================
             for sub in all_subs:
-                print(f"\n📋 ID: {sub.id}")
-                print(f"   User: {sub.user.phone_number if sub.user else 'None'}")
-                
                 # ✅ is_active is a METHOD
                 is_active_val = sub.is_active()
-                print(f"   is_active(): {is_active_val}")
-                
-                # ✅ expires_at field
-                print(f"   expires_at: {sub.expires_at}")
-                print(f"   Now: {now}")
                 
                 if sub.expires_at:
                     print(f"   expires_at > now: {sub.expires_at > now}")
