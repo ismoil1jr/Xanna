@@ -32,7 +32,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = env.str("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env.bool("DEBUG", default=False)
+DEBUG = True
 
 ALLOWED_HOSTS = ['*']
 
@@ -75,6 +75,7 @@ INSTALLED_APPS = [
     "tariffs",
     "chat",
     "ai",
+    "dashboard",
 
     # Payment providers
     "payme",
@@ -212,8 +213,8 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "xanna_db",
-        "USER": "xanna_user",
-        "PASSWORD": "XannaDB2026!Strong",
+        "USER": "postgres",
+        "PASSWORD": "123",
         "HOST": "localhost",
         "PORT": "5432",
     }
