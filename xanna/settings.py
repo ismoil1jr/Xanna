@@ -32,7 +32,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = env.str("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env.bool("DEBUG", default=False)
 
 ALLOWED_HOSTS = ['*']
 
@@ -215,8 +215,8 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "xanna_db",
-        "USER": "postgres",
-        "PASSWORD": "123",
+        "USER": "xanna_user",
+        "PASSWORD": "XannaDB2026!Strong",
         "HOST": "localhost",
         "PORT": "5432",
     }
