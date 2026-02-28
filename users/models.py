@@ -114,6 +114,16 @@ class User(AbstractBaseUser, PermissionsMixin):
         verbose_name="Oxirgi kirish"
     )
 
+    # ✅ ADD THIS FIELD:
+    referred_by = models.CharField(
+        max_length=50,
+        blank=True,
+        null=True,
+        verbose_name='Referral kod',
+        help_text='Qaysi blogger orqali ro\'yxatdan o\'tdi'
+    )
+
+
     # ==========================================
     # MANAGER & CONFIG
     # ==========================================

@@ -71,6 +71,39 @@ class RegisterAPIView(APIView):
         # Create user
         user = serializer.save()
         
+                # ========================================
+        # ✅ REFERRAL TRACKING
+        # ========================================
+        referral_code = request.session.get('referral_code')
+        
+        if referral_code:
+            # Save to user
+            user.referred_by = referral_code
+            user.save()
+            
+            # Mark click as converted
+            from referrals.models import Blogger, ReferralClick
+            
+            try:
+                blogger = Blogger.objects.get(code=referral_code)
+                
+                # Find unconverted click
+                click = ReferralClick.objects.filter(
+                    blogger=blogger,
+                    converted=False
+                ).order_by('-created_at').first()
+                
+                if click:
+                    click.converted = True
+                    click.user = user
+                    click.save()
+                    
+                print(f"✅ Referral: {user.phone_number} via {referral_code}")
+                
+            except Blogger.DoesNotExist:
+                pass
+
+
         # ✅ AUTO-LOGIN: Generate JWT tokens
         refresh = RefreshToken.for_user(user)
         
@@ -85,6 +118,8 @@ class RegisterAPIView(APIView):
                 "full_name": user.get_full_name(),
                 "first_name": user.first_name,
                 "last_name": user.last_name,
+                "referred_by": user.referred_by,  # ← Include in response
+
             },
             
             # ✅ JWT TOKENS (No need to login!)

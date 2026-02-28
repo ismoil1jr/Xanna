@@ -32,7 +32,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = env.str("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env.bool("DEBUG", default=False)
+DEBUG = True
 
 ALLOWED_HOSTS = ['*']
 
@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     "chat",
     "ai",
     "dashboard",
+    "referrals",
 
     # Payment providers
     "payme",
@@ -173,6 +174,7 @@ MIDDLEWARE = [
     'allauth.account.middleware.AccountMiddleware',
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    'referrals.middleware.ReferralTrackingMiddleware',  # ← ADD THIS!
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -213,8 +215,8 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "xanna_db",
-        "USER": "xanna_user",
-        "PASSWORD": "XannaDB2026!Strong",
+        "USER": "postgres",
+        "PASSWORD": "123",
         "HOST": "localhost",
         "PORT": "5432",
     }
@@ -423,5 +425,5 @@ USE_X_FORWARDED_HOST = True
 USE_X_FORWARDED_PORT = True
 
 SECURE_SSL_REDIRECT = False
-APPEND_SLASH = True
+APPEND_SLASH = False
 SECURE_REFERRER_POLICY = "same-origin"
