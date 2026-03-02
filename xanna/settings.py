@@ -428,9 +428,7 @@ CORS_ALLOW_HEADERS = [
 
 CSRF_TRUSTED_ORIGINS = [
     "https://xannaofficial.uz",
-    "http://xannaofficial.uz",
     "https://www.xannaofficial.uz",
-    "http://www.xannaofficial.uz",
     "https://checkout.paycom.uz",
     "https://paycom.uz",
     "https://test.paycom.uz",
