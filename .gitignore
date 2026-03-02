@@ -15,6 +15,7 @@ venv/
 env/
 .venv/
 
+paymnt_debug.log
 # IDE
 .vscode/
 .idea/
