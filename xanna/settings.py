@@ -452,12 +452,12 @@ SECURE_REFERRER_POLICY = "same-origin"
 # SESSION CONFIGURATION
 # ========================================
 SESSION_COOKIE_SAMESITE = 'Lax'  # ← IMPORTANT for cross-origin!
-SESSION_COOKIE_SECURE = False  # ← False for local HTTP
+SESSION_COOKIE_SECURE = True  # ← False for local HTTP
 SESSION_COOKIE_HTTPONLY = False  # ← Allow JS to read
 SESSION_COOKIE_NAME = 'sessionid'
 SESSION_COOKIE_AGE = 2592000  # 30 days
-SESSION_COOKIE_DOMAIN = '127.0.0.1'  # ← ADD THIS!
-
+SESSION_COOKIE_DOMAIN = "https://xannaofficial.uz"  # ← ADD THIS!
+CSRF_COOKIE_SECURE = True
 
 CORS_ALLOW_CREDENTIALS = True  # ← CRITICAL!
 
