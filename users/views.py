@@ -38,7 +38,7 @@ class RegisterAPIView(APIView):
     {
         "first_name": "Sabina",
         "last_name": "Muzaffarova",
-        "phone_number": "+998995554458",
+        "phone_number": "+77777777777",
         "email": "sabi@example.com",
         "password1": "parol123",
         "password2": "parol123"
@@ -50,7 +50,7 @@ class RegisterAPIView(APIView):
         "message": "Ro'yxatdan o'tish muvaffaqiyatli!",
         "user": {
             "id": 3,
-            "phone_number": "+998995554458",
+            "phone_number": "+77777777777",
             "full_name": "Sabina Muzaffarova",
             "first_name": "Sabina",
             "last_name": "Muzaffarova"
@@ -71,7 +71,7 @@ class RegisterAPIView(APIView):
         # Create user
         user = serializer.save()
         
-                # ========================================
+        # ========================================
         # ✅ REFERRAL TRACKING
         # ========================================
         referral_code = request.session.get('referral_code')

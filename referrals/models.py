@@ -69,9 +69,16 @@ class Blogger(models.Model):
     
     @property
     def referral_link(self):
-        """Generate full referral link"""
-        base_url = 'https://xannaofficial.uz'
-        return f"{base_url}/register/?ref={self.code}"  # ← Fixed with /
+        """Generate full referral link - DYNAMIC"""
+        from django.conf import settings
+        
+        # Use DEBUG mode to determine URL
+        if settings.DEBUG:
+            base_url = 'http://127.0.0.1:8000'
+        else:
+            base_url = 'https://xannaofficial.uz'
+        
+        return f"{base_url}/register/?ref={self.code}"
     
     @property
     def total_clicks(self):
