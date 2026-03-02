@@ -77,6 +77,7 @@ INSTALLED_APPS = [
     "ai",
     "dashboard",
     "referrals",
+    "callcenter",
 
     # Payment providers
     "payme",
@@ -225,6 +226,23 @@ DATABASES = {
         "PORT": "5432",
     }
 }
+
+
+
+# DATABASES = {
+#     "default": {
+#         "ENGINE": "django.db.backends.postgresql",
+#         "NAME": "xanna_db",
+#         "USER": "postgres",
+#         "PASSWORD": "123",
+#         "HOST": "localhost",
+#         "PORT": "5432",
+#     }
+# }
+
+
+
+
 # XannaDB2026!Strong
 # xanna_user
 

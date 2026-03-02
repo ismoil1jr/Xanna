@@ -1,0 +1,648 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+  * { box-sizing: border-box; }
+
+  #content { background: #f0f2f5 !important; }
+  #content-main { padding: 0 !important; }
+
+  .cc-wrap {
+    font-family: 'Inter', -apple-system, sans-serif;
+    padding: 28px 32px;
+    max-width: 1500px;
+  }
+
+  /* ── HEADER ── */
+  .cc-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 28px;
+  }
+
+  .cc-top h1 {
+    font-size: 26px;
+    font-weight: 800;
+    color: #1a1a2e;
+    margin: 0 0 4px;
+    letter-spacing: -0.4px;
+  }
+
+  .cc-top p { color: #6b7280; font-size: 13px; margin: 0; }
+
+  .live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #ecfdf5;
+    border: 1px solid #6ee7b7;
+    color: #059669;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 20px;
+  }
+
+  .live-dot {
+    width: 7px; height: 7px;
+    background: #10b981;
+    border-radius: 50%;
+    animation: blink 1.6s ease infinite;
+  }
+
+  @keyframes blink {
+    0%,100% { opacity: 1; } 50% { opacity: 0.2; }
+  }
+
+  /* ── STATS ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+
+  @media(max-width:1100px) { .stats-row { grid-template-columns: repeat(3,1fr); } }
+
+  .stat {
+    background: white;
+    border-radius: 14px;
+    padding: 18px 20px;
+    border: 1px solid #e5e7eb;
+    position: relative;
+    overflow: hidden;
+    transition: box-shadow 0.2s, transform 0.2s;
+  }
+
+  .stat:hover { box-shadow: 0 6px 20px rgba(0,0,0,0.08); transform: translateY(-2px); }
+
+  .stat::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 3px;
+    background: var(--c);
+    border-radius: 0 0 14px 14px;
+  }
+
+  .stat-ico { font-size: 20px; margin-bottom: 10px; display: block; }
+  .stat-lbl { font-size: 10px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: .7px; margin-bottom: 4px; }
+  .stat-num { font-size: 34px; font-weight: 800; color: #111827; line-height: 1; }
+
+  /* ── COLUMNS LAYOUT ── */
+  .columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  @media(max-width:960px) { .columns { grid-template-columns: 1fr; } }
+
+  /* ── CARD ── */
+  .card {
+    background: white;
+    border-radius: 16px;
+    border: 1px solid #e5e7eb;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  }
+
+  .card-head {
+    padding: 16px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid #f3f4f6;
+  }
+
+  .card-head.pending-head { background: linear-gradient(135deg, #667eea, #764ba2); }
+  .card-head.marked-head  { background: linear-gradient(135deg, #11998e, #38ef7d); }
+
+  .card-head-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .badge {
+    background: rgba(255,255,255,0.25);
+    color: white;
+    border-radius: 20px;
+    padding: 2px 10px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  /* ── TABLE ── */
+  .tbl { width: 100%; border-collapse: collapse; }
+
+  .tbl th {
+    padding: 10px 16px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .6px;
+    color: #9ca3af;
+    background: #fafafa;
+    border-bottom: 1px solid #f3f4f6;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .tbl td {
+    padding: 13px 16px;
+    border-bottom: 1px solid #f9fafb;
+    vertical-align: middle;
+    font-size: 13px;
+    color: #374151;
+  }
+
+  .tbl tbody tr:last-child td { border-bottom: none; }
+
+  .tbl tbody tr {
+    transition: background .15s;
+  }
+
+  .tbl tbody tr:hover { background: #f9fafb; }
+
+  /* Row being animated */
+  .tbl tbody tr.moving {
+    animation: rowFade 0.4s ease forwards;
+  }
+
+  @keyframes rowFade {
+    to { opacity: 0; transform: translateX(30px); }
+  }
+
+  /* ── USER CELL ── */
+  .u-cell { display: flex; align-items: center; gap: 9px; }
+
+  .u-ava {
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 12px; color: white;
+    flex-shrink: 0;
+    text-transform: uppercase;
+  }
+
+  .u-ava.pending-ava { background: linear-gradient(135deg, #667eea, #764ba2); }
+  .u-ava.marked-ava  { background: linear-gradient(135deg, #11998e, #38ef7d); }
+
+  .u-name { font-weight: 600; color: #111827; font-size: 13px; }
+
+  /* ── PHONE ── */
+  .ph-link {
+    color: #2563eb;
+    font-weight: 600;
+    font-size: 13px;
+    text-decoration: none;
+    display: flex; align-items: center; gap: 4px;
+  }
+  .ph-link:hover { text-decoration: underline; }
+
+  /* ── AMOUNT ── */
+  .amt { font-weight: 700; color: #d97706; font-size: 13px; }
+
+  /* ── DATE ── */
+  .dt { color: #9ca3af; font-size: 12px; }
+
+  /* ── MARK BUTTON ── */
+  .btn-check {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    border: 2px solid #d1d5db;
+    background: white;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  .btn-check:hover {
+    border-color: #667eea;
+    background: #f0f0ff;
+    transform: scale(1.1);
+    box-shadow: 0 0 0 4px rgba(102,126,234,0.15);
+  }
+
+  .btn-check svg {
+    width: 16px; height: 16px;
+    stroke: #9ca3af;
+    fill: none;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: stroke 0.2s;
+  }
+
+  .btn-check:hover svg { stroke: #667eea; }
+
+  .btn-check.loading {
+    border-color: #c4b5fd;
+    background: #f5f3ff;
+    cursor: wait;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── MARKED STATUS ── */
+  .check-done {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: #ecfdf5;
+    border: 1px solid #6ee7b7;
+    color: #059669;
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  /* ── UNMARK ── */
+  .btn-undo {
+    background: none;
+    border: none;
+    color: #d1d5db;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    font-size: 14px;
+    transition: color 0.2s;
+    text-decoration: none;
+    display: inline-block;
+  }
+  .btn-undo:hover { color: #ef4444; }
+
+  /* ── EMPTY ── */
+  .empty { padding: 50px 20px; text-align: center; }
+  .empty-ico { font-size: 40px; margin-bottom: 10px; }
+  .empty-ttl { font-size: 16px; font-weight: 700; color: #374151; margin-bottom: 4px; }
+  .empty-sub { font-size: 12px; color: #9ca3af; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed;
+    bottom: 28px; right: 28px;
+    background: #111827;
+    color: white;
+    padding: 12px 20px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    display: none;
+    z-index: 9999;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── MESSAGES ── */
+  .msgs { margin-bottom: 16px; }
+  .msg {
+    padding: 11px 16px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    border-left: 4px solid;
+  }
+  .msg.success { background: #ecfdf5; color: #065f46; border-color: #10b981; }
+  .msg.warning { background: #fffbeb; color: #92400e; border-color: #f59e0b; }
+  .msg.error   { background: #fef2f2; color: #991b1b; border-color: #ef4444; }
+
+  .rn { color: #d1d5db; font-size: 12px; font-weight: 600; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cc-wrap">
+
+  <!-- Header -->
+  <div class="cc-top">
+    <div>
+      <h1>📞 Call Center</h1>
+      <p>Pending to'lovlar va qo'ng'iroq tarixi</p>
+    </div>
+    <div class="live-pill">
+      <span class="live-dot"></span>
+      JONLI
+    </div>
+  </div>
+
+  <!-- Messages -->
+  {% if messages %}
+  <div class="msgs">
+    {% for msg in messages %}
+    <div class="msg {{ msg.tags }}">{{ msg }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <!-- Stats -->
+  <div class="stats-row">
+    <div class="stat" style="--c:#f59e0b">
+      <span class="stat-ico">⏳</span>
+      <div class="stat-lbl">Kutilmoqda</div>
+      <div class="stat-num" id="stat-pending">{{ stats.total_pending }}</div>
+    </div>
+    <div class="stat" style="--c:#10b981">
+      <span class="stat-ico">✅</span>
+      <div class="stat-lbl">Belgilangan</div>
+      <div class="stat-num" id="stat-marked">{{ stats.total_marked }}</div>
+    </div>
+    <div class="stat" style="--c:#6366f1">
+      <span class="stat-ico">📅</span>
+      <div class="stat-lbl">Bugun</div>
+      <div class="stat-num">{{ stats.calls_today }}</div>
+    </div>
+    <div class="stat" style="--c:#8b5cf6">
+      <span class="stat-ico">📆</span>
+      <div class="stat-lbl">Shu Hafta</div>
+      <div class="stat-num">{{ stats.calls_week }}</div>
+    </div>
+    <div class="stat" style="--c:#ec4899">
+      <span class="stat-ico">🗓</span>
+      <div class="stat-lbl">Shu Oy</div>
+      <div class="stat-num">{{ stats.calls_month }}</div>
+    </div>
+    <div class="stat" style="--c:#14b8a6">
+      <span class="stat-ico">📊</span>
+      <div class="stat-lbl">Jami</div>
+      <div class="stat-num">{{ stats.calls_total }}</div>
+    </div>
+  </div>
+
+  <!-- Two columns -->
+  <div class="columns">
+
+    <!-- LEFT: PENDING -->
+    <div class="card">
+      <div class="card-head pending-head">
+        <div class="card-head-title">
+          ⏳ Kutilayotganlar
+          <span class="badge" id="badge-pending">{{ stats.total_pending }}</span>
+        </div>
+      </div>
+
+      <table class="tbl" id="tbl-pending">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Ism</th>
+            <th>Telefon</th>
+            <th>Summa</th>
+            <th>✓</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-pending">
+          {% if pending_list %}
+            {% for data in pending_list %}
+            <tr id="row-{{ data.pid }}">
+              <td class="rn">{{ forloop.counter }}</td>
+              <td>
+                <div class="u-cell">
+                  <div class="u-ava pending-ava">{{ data.payment.user.get_full_name|slice:":1"|default:"?" }}</div>
+                  <span class="u-name">{{ data.payment.user.get_full_name|default:"Noma'lum" }}</span>
+                </div>
+              </td>
+              <td>
+                <a href="tel:{{ data.payment.user.phone_number }}" class="ph-link">
+                  📱 {{ data.payment.user.phone_number }}
+                </a>
+              </td>
+              <td><span class="amt">{{ data.payment.amount|floatformat:0 }} so'm</span></td>
+              <td>
+                <button
+                  class="btn-check"
+                  onclick="markCalled(this, {{ data.pid }}, '{{ data.payment.user.get_full_name }}', '{{ data.payment.user.phone_number }}', '{{ data.payment.amount|floatformat:0 }}', '{{ data.payment.tariff.name|default:"—" }}')"
+                  title="Belgilash">
+                  <svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                </button>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr id="pending-empty-row">
+              <td colspan="5">
+                <div class="empty">
+                  <div class="empty-ico">🎉</div>
+                  <div class="empty-ttl">Hammasi tozalangan!</div>
+                  <div class="empty-sub">Kutilayotgan to'lovlar yo'q</div>
+                </div>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- RIGHT: MARKED -->
+    <div class="card">
+      <div class="card-head marked-head">
+        <div class="card-head-title">
+          ✅ Belgilangan
+          <span class="badge" id="badge-marked">{{ stats.total_marked }}</span>
+        </div>
+      </div>
+
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Ism</th>
+            <th>Telefon</th>
+            <th>Summa</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-marked">
+          {% if marked_list %}
+            {% for data in marked_list %}
+            <tr id="marked-row-{{ data.pid }}">
+              <td class="rn">{{ forloop.counter }}</td>
+              <td>
+                <div class="u-cell">
+                  <div class="u-ava marked-ava">{{ data.payment.user.get_full_name|slice:":1"|default:"?" }}</div>
+                  <span class="u-name">{{ data.payment.user.get_full_name|default:"Noma'lum" }}</span>
+                </div>
+              </td>
+              <td>
+                <a href="tel:{{ data.payment.user.phone_number }}" class="ph-link">
+                  📱 {{ data.payment.user.phone_number }}
+                </a>
+              </td>
+              <td><span class="amt">{{ data.payment.amount|floatformat:0 }} so'm</span></td>
+              <td>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="check-done">✓ Qo'ng'iroq qilindi</span>
+                  {% if data.pid %}
+                  <a href="{% url 'admin:callcenter_unmark' data.pid %}"
+                     class="btn-undo"
+                     title="Bekor qilish"
+                     onclick="return confirm('Belgilashni bekor qilasizmi?')">↩</a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          {% else %}
+            <tr id="marked-empty-row">
+              <td colspan="5">
+                <div class="empty">
+                  <div class="empty-ico">📋</div>
+                  <div class="empty-ttl">Hali belgilanmagan</div>
+                  <div class="empty-sub">Belgilangan raqamlar bu yerda ko'rinadi</div>
+                </div>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+
+  </div><!-- /columns -->
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+const MARK_URL_BASE = "{% url 'admin:callcenter_mark_called' 0 %}".replace('/0/', '/');
+const CSRF = '{{ csrf_token }}';
+
+let pendingCount = {{ stats.total_pending }};
+let markedCount  = {{ stats.total_marked }};
+let markedIndex  = markedCount;
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => { t.style.display = 'none'; }, 3000);
+}
+
+function updateCounts() {
+  document.getElementById('stat-pending').textContent = pendingCount;
+  document.getElementById('stat-marked').textContent  = markedCount;
+  document.getElementById('badge-pending').textContent = pendingCount;
+  document.getElementById('badge-marked').textContent  = markedCount;
+}
+
+function markCalled(btn, pid, fullName, phone, amount, tariff) {
+  // Loading state
+  btn.classList.add('loading');
+  btn.disabled = true;
+
+  fetch(MARK_URL_BASE + pid + '/', {
+    method: 'GET',
+    headers: { 'X-Requested-With': 'XMLHttpRequest' }
+  })
+  .then(r => {
+    if (r.ok || r.redirected) {
+      // Animate row out
+      const row = document.getElementById('row-' + pid);
+      if (row) {
+        row.classList.add('moving');
+        setTimeout(() => {
+          row.remove();
+          pendingCount--;
+          markedCount++;
+          updateCounts();
+
+          // Remove empty state from marked if exists
+          const emptyRow = document.getElementById('marked-empty-row');
+          if (emptyRow) emptyRow.remove();
+
+          // Remove empty state from pending if no more rows
+          const tbody = document.getElementById('tbody-pending');
+          if (tbody.querySelectorAll('tr:not(#pending-empty-row)').length === 0) {
+            tbody.innerHTML = `
+              <tr id="pending-empty-row">
+                <td colspan="5">
+                  <div class="empty">
+                    <div class="empty-ico">🎉</div>
+                    <div class="empty-ttl">Hammasi tozalangan!</div>
+                    <div class="empty-sub">Kutilayotgan to'lovlar yo'q</div>
+                  </div>
+                </td>
+              </tr>`;
+          } else {
+            // Re-number
+            tbody.querySelectorAll('tr').forEach((tr, i) => {
+              const rn = tr.querySelector('.rn');
+              if (rn) rn.textContent = i + 1;
+            });
+          }
+
+          // Add to marked table
+          markedIndex++;
+          const initial = fullName ? fullName.charAt(0).toUpperCase() : '?';
+          const markedTbody = document.getElementById('tbody-marked');
+          const newRow = document.createElement('tr');
+          newRow.id = 'marked-row-' + pid;
+          newRow.innerHTML = `
+            <td class="rn">${markedIndex}</td>
+            <td>
+              <div class="u-cell">
+                <div class="u-ava marked-ava">${initial}</div>
+                <span class="u-name">${fullName || "Noma'lum"}</span>
+              </div>
+            </td>
+            <td><a href="tel:${phone}" class="ph-link">📱 ${phone}</a></td>
+            <td><span class="amt">${amount} so'm</span></td>
+            <td>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span class="check-done">✓ Qo'ng'iroq qilindi</span>
+                <a href="${MARK_URL_BASE.replace('mark-called','unmark')}${pid}/"
+                   class="btn-undo"
+                   title="Bekor qilish"
+                   onclick="return confirm('Belgilashni bekor qilasizmi?')">↩</a>
+              </div>
+            </td>`;
+          // Animate in
+          newRow.style.opacity = '0';
+          newRow.style.transform = 'translateX(-20px)';
+          newRow.style.transition = 'all 0.3s ease';
+          markedTbody.insertBefore(newRow, markedTbody.firstChild);
+          // Re-number marked
+          markedTbody.querySelectorAll('tr').forEach((tr, i) => {
+            const rn = tr.querySelector('.rn');
+            if (rn) rn.textContent = i + 1;
+          });
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              newRow.style.opacity = '1';
+              newRow.style.transform = 'translateX(0)';
+            });
+          });
+
+          showToast('✅ ' + (fullName || phone) + ' belgilandi');
+        }, 380);
+      }
+    } else {
+      btn.classList.remove('loading');
+      btn.disabled = false;
+      showToast('❌ Xatolik yuz berdi');
+    }
+  })
+  .catch(() => {
+    btn.classList.remove('loading');
+    btn.disabled = false;
+    showToast('❌ Server bilan bog\'lanib bo\'lmadi');
+  });
+}
+</script>
+{% endblock %}
