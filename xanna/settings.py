@@ -78,6 +78,7 @@ INSTALLED_APPS = [
     "dashboard",
     "referrals",
     "callcenter",
+    'winner',
 
     # Payment providers
     "payme",
@@ -456,7 +457,7 @@ SESSION_COOKIE_SECURE = True  # ← False for local HTTP
 SESSION_COOKIE_HTTPONLY = False  # ← Allow JS to read
 SESSION_COOKIE_NAME = 'sessionid'
 SESSION_COOKIE_AGE = 2592000  # 30 days
-SESSION_COOKIE_DOMAIN = "https://xannaofficial.uz"  # ← ADD THIS!
+SESSION_COOKIE_DOMAIN = "xannaofficial.uz"  # ← ADD THIS!
 CSRF_COOKIE_SECURE = True
 
 CORS_ALLOW_CREDENTIALS = True  # ← CRITICAL!
