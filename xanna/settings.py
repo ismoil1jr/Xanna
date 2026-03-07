@@ -79,6 +79,7 @@ INSTALLED_APPS = [
     "referrals",
     "callcenter",
     'winner',
+    "mybusiness",
 
     # Payment providers
     "payme",

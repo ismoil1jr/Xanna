@@ -35,7 +35,7 @@ urlpatterns = [
     path("", include("users.router")),        # /api/home/, /api/register/, /api/me/
     path("api/ai/", include("ai.urls")),          # /api/ai/categories/, /api/ai/quick-chat/
     path("api/tariffs/", include("tariffs.router")),  # /api/tariffs/
-    
+    path("api/",include("mybusiness.urls")),  # /api/business
     # ==========================================
     # PAYMENT
     # ==========================================
@@ -47,6 +47,8 @@ urlpatterns = [
     # OTHER
     # ==========================================
     path("api/shop/", include("shop.urls")),
+
+    # 
 
 
 
