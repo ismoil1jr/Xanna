@@ -32,7 +32,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = env.str("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True #env.bool("DEBUG", default=False)
+DEBUG = env.bool("DEBUG", default=False)
 
 ALLOWED_HOSTS = ['*']
 
@@ -219,29 +219,29 @@ WSGI_APPLICATION = "xanna.wsgi.application"
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
 
-# DATABASES = {
-#     "default": {
-#         "ENGINE": "django.db.backends.postgresql",
-#         "NAME": "xanna_db",
-#         "USER": "xanna_user",
-#         "PASSWORD": "XannaDB2026!Strong",
-#         "HOST": "localhost",
-#         "PORT": "5432",
-#     }
-# }
-
-
-
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "xanna_db",
-        "USER": "postgres",
-        "PASSWORD": "123",
+        "USER": "xanna_user",
+        "PASSWORD": "XannaDB2026!Strong",
         "HOST": "localhost",
         "PORT": "5432",
     }
 }
+
+
+
+# DATABASES = {
+#     "default": {
+#         "ENGINE": "django.db.backends.postgresql",
+#         "NAME": "xanna_db",
+#         "USER": "postgres",
+#         "PASSWORD": "123",
+#         "HOST": "localhost",
+#         "PORT": "5432",
+#     }
+# }
 
 
 
