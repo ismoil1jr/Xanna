@@ -32,7 +32,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = env.str("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env.bool("DEBUG", default=False)
+DEBUG = True #env.bool("DEBUG", default=False)
 
 ALLOWED_HOSTS = ['*']
 
@@ -80,6 +80,7 @@ INSTALLED_APPS = [
     "callcenter",
     'winner',
     "mybusiness",
+    "birthday",
 
     # Payment providers
     "payme",
@@ -218,29 +219,29 @@ WSGI_APPLICATION = "xanna.wsgi.application"
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": "xanna_db",
-        "USER": "xanna_user",
-        "PASSWORD": "XannaDB2026!Strong",
-        "HOST": "localhost",
-        "PORT": "5432",
-    }
-}
-
-
-
 # DATABASES = {
 #     "default": {
 #         "ENGINE": "django.db.backends.postgresql",
 #         "NAME": "xanna_db",
-#         "USER": "postgres",
-#         "PASSWORD": "123",
+#         "USER": "xanna_user",
+#         "PASSWORD": "XannaDB2026!Strong",
 #         "HOST": "localhost",
 #         "PORT": "5432",
 #     }
 # }
+
+
+
+DATABASES = {
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": "xanna_db",
+        "USER": "postgres",
+        "PASSWORD": "123",
+        "HOST": "localhost",
+        "PORT": "5432",
+    }
+}
 
 
 
@@ -453,13 +454,13 @@ SECURE_REFERRER_POLICY = "same-origin"
 # ========================================
 # SESSION CONFIGURATION
 # ========================================
-SESSION_COOKIE_SAMESITE = 'Lax'  # ← IMPORTANT for cross-origin!
-SESSION_COOKIE_SECURE = True  # ← False for local HTTP
-SESSION_COOKIE_HTTPONLY = False  # ← Allow JS to read
+SESSION_COOKIE_SAMESITE = 'Lax'
+SESSION_COOKIE_SECURE = True      # ← True dan False ga
+SESSION_COOKIE_HTTPONLY = True     # ← True bo'lsin
 SESSION_COOKIE_NAME = 'sessionid'
-SESSION_COOKIE_AGE = 2592000  # 30 days
-SESSION_COOKIE_DOMAIN = "xannaofficial.uz"  # ← ADD THIS!
-CSRF_COOKIE_SECURE = True
-
+SESSION_COOKIE_AGE = 2592000
+SESSION_COOKIE_DOMAIN = None       # ← None bo'lsin local da
+CSRF_COOKIE_SECURE = True         # ← True dan False ga
+ 
 CORS_ALLOW_CREDENTIALS = True  # ← CRITICAL!
 

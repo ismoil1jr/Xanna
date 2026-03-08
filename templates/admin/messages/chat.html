@@ -1,0 +1,301 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block extrastyle %}
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Jost:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+:root {
+  --rose:   #b5687a;
+  --rose2:  #c9889a;
+  --rose3:  #e8c4cd;
+  --rose4:  #f5e8ec;
+  --cream:  #fdf8f6;
+  --dark:   #1f2937;
+  --muted:  #9e7a84;
+  --border: rgba(181,104,122,0.15);
+}
+
+#content { background: var(--cream) !important; }
+#content-main { padding: 0 !important; }
+
+.chat-wrap {
+  max-width: 800px; margin: 0 auto;
+  padding: 32px 24px 100px;
+  font-family: 'Jost', sans-serif;
+}
+
+/* Back */
+.back-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  color: var(--muted); font-size: 13px; font-weight: 500;
+  text-decoration: none; margin-bottom: 24px;
+  transition: color 0.2s;
+}
+.back-btn:hover { color: var(--rose); }
+
+/* Header */
+.chat-header {
+  background: white; border: 1px solid var(--border);
+  border-radius: 20px; padding: 20px 24px;
+  display: flex; align-items: center; gap: 14px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 16px rgba(181,104,122,0.08);
+}
+.chat-avatar {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--rose), var(--rose3));
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-weight: 800; font-size: 18px; flex-shrink: 0;
+}
+.chat-name { font-weight: 700; color: var(--dark); font-size: 15px; }
+.chat-phone { color: var(--rose); font-family: 'DM Mono', monospace; font-size: 13px; }
+
+/* Messages */
+.msgs-box {
+  background: white; border: 1px solid var(--border);
+  border-radius: 20px; padding: 24px;
+  min-height: 400px; max-height: 520px;
+  overflow-y: auto; margin-bottom: 16px;
+  box-shadow: 0 2px 16px rgba(181,104,122,0.08);
+  scroll-behavior: smooth;
+}
+
+.msgs-box::-webkit-scrollbar { width: 4px; }
+.msgs-box::-webkit-scrollbar-track { background: transparent; }
+.msgs-box::-webkit-scrollbar-thumb { background: var(--rose3); border-radius: 4px; }
+
+.empty-chat {
+  height: 100%; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  color: var(--muted); text-align: center; padding: 40px;
+}
+.empty-chat .ico { font-size: 40px; margin-bottom: 12px; opacity: 0.6; }
+.empty-chat p { font-size: 14px; }
+
+/* Bubble */
+.msg-row {
+  display: flex; margin-bottom: 12px;
+  animation: msgIn 0.3s ease;
+}
+@keyframes msgIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.msg-row.admin { justify-content: flex-end; }
+.msg-row.user  { justify-content: flex-start; }
+
+.bubble {
+  max-width: 72%; padding: 12px 16px;
+  border-radius: 18px; font-size: 14px;
+  line-height: 1.5; position: relative;
+}
+.msg-row.user  .bubble {
+  background: var(--rose4);
+  border: 1px solid var(--rose3);
+  color: var(--dark);
+  border-bottom-left-radius: 4px;
+}
+.msg-row.admin .bubble {
+  background: linear-gradient(135deg, var(--rose), var(--rose2));
+  color: white;
+  border-bottom-right-radius: 4px;
+}
+.bubble-time {
+  font-size: 10px; margin-top: 4px;
+  opacity: 0.6; text-align: right;
+  font-family: 'DM Mono', monospace;
+}
+.bubble-label {
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: 3px; opacity: 0.7;
+}
+
+/* Input */
+.chat-input-wrap {
+  background: white; border: 1px solid var(--border);
+  border-radius: 20px; padding: 16px 20px;
+  box-shadow: 0 2px 16px rgba(181,104,122,0.08);
+  display: flex; gap: 12px; align-items: flex-end;
+}
+.chat-textarea {
+  flex: 1; border: none; outline: none; resize: none;
+  font-family: 'Jost', sans-serif; font-size: 14px;
+  color: var(--dark); background: transparent;
+  max-height: 120px; min-height: 40px; line-height: 1.5;
+}
+.chat-textarea::placeholder { color: var(--muted); }
+.send-btn {
+  width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
+  background: linear-gradient(135deg, var(--rose), var(--rose2));
+  border: none; cursor: pointer; color: white;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; transition: all 0.2s;
+  box-shadow: 0 4px 16px rgba(181,104,122,0.3);
+}
+.send-btn:hover { transform: scale(1.05); }
+.send-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+.typing-indicator {
+  font-size: 12px; color: var(--muted);
+  padding: 4px 0; min-height: 20px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="chat-wrap">
+
+  <a href="{% url 'admin:messages_supportmessage_changelist' %}" class="back-btn">
+    ← Barcha chatlar
+  </a>
+
+  <!-- Header -->
+  <div class="chat-header">
+    <div class="chat-avatar">
+      {{ chat_user.get_full_name|first|upper|default:"?" }}
+    </div>
+    <div>
+      <div class="chat-name">{{ chat_user.get_full_name|default:"—" }}</div>
+      <div class="chat-phone">{{ chat_user.phone_number }}</div>
+    </div>
+  </div>
+
+  <!-- Messages -->
+  <div class="msgs-box" id="msgs-box">
+    {% if messages %}
+      {% for m in messages %}
+      <div class="msg-row {{ m.sender }}" id="msg-{{ m.id }}">
+        <div class="bubble">
+          <div class="bubble-label">
+            {% if m.sender == 'admin' %}XANNA{% else %}User{% endif %}
+          </div>
+          {{ m.text }}
+          <div class="bubble-time">{{ m.created_at|date:"d.m.Y H:i" }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-chat">
+        <div class="ico">💬</div>
+        <p>Hali xabar yo'q.<br>Pastdan xabar yozing.</p>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="typing-indicator" id="typing"></div>
+
+  <!-- Input -->
+  <div class="chat-input-wrap">
+    <textarea
+      id="msg-input"
+      class="chat-textarea"
+      placeholder="Xabar yozing..."
+      rows="1"
+    ></textarea>
+    <button class="send-btn" id="send-btn" onclick="sendMessage()">➤</button>
+  </div>
+
+</div>
+
+<script>
+const SEND_URL = "{% url 'admin:support_send' chat_user.id %}";
+const POLL_URL = "{% url 'admin:support_poll' chat_user.id %}";
+const CSRF     = '{{ csrf_token }}';
+let lastId     = {{ messages.last.id|default:0 }};
+let polling    = null;
+
+// Auto resize textarea
+const ta = document.getElementById('msg-input');
+ta.addEventListener('input', () => {
+  ta.style.height = 'auto';
+  ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+});
+
+// Enter = yuborish, Shift+Enter = yangi qator
+ta.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+// Scroll pastga
+function scrollDown() {
+  const box = document.getElementById('msgs-box');
+  box.scrollTop = box.scrollHeight;
+}
+scrollDown();
+
+// Bubble qo'shish
+function addBubble(m) {
+  const box = document.getElementById('msgs-box');
+  // Empty state ni olib tashlash
+  const empty = box.querySelector('.empty-chat');
+  if (empty) empty.remove();
+
+  const row = document.createElement('div');
+  row.className = `msg-row ${m.sender}`;
+  row.id = `msg-${m.id}`;
+  row.innerHTML = `
+    <div class="bubble">
+      <div class="bubble-label">${m.sender === 'admin' ? 'XANNA' : 'User'}</div>
+      ${m.text.replace(/\n/g, '<br>')}
+      <div class="bubble-time">${m.created_at}</div>
+    </div>`;
+  box.appendChild(row);
+  scrollDown();
+}
+
+// Xabar yuborish
+async function sendMessage() {
+  const text = ta.value.trim();
+  if (!text) return;
+  const btn = document.getElementById('send-btn');
+  btn.disabled = true;
+  ta.value = ''; ta.style.height = 'auto';
+
+  try {
+    const res  = await fetch(SEND_URL, {
+      method: 'POST',
+      headers: {
+        'X-CSRFToken': CSRF,
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+      },
+      body: JSON.stringify({ text })
+    });
+    const data = await res.json();
+    if (data.success) {
+      addBubble(data.message);
+      lastId = data.message.id;
+    }
+  } catch(e) {
+    console.error(e);
+  } finally {
+    btn.disabled = false;
+    ta.focus();
+  }
+}
+
+// Polling — user javob yozsa ko'rsatish
+async function pollMessages() {
+  try {
+    const res  = await fetch(`${POLL_URL}?after=${lastId}`, {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
+    });
+    const data = await res.json();
+    data.messages.forEach(m => {
+      if (!document.getElementById(`msg-${m.id}`)) {
+        addBubble(m);
+        lastId = Math.max(lastId, m.id);
+      }
+    });
+  } catch(e) {}
+}
+
+// Har 5 sekundda polling
+polling = setInterval(pollMessages, 5000);
+</script>
+{% endblock %}

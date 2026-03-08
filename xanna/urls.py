@@ -36,6 +36,8 @@ urlpatterns = [
     path("api/ai/", include("ai.urls")),          # /api/ai/categories/, /api/ai/quick-chat/
     path("api/tariffs/", include("tariffs.router")),  # /api/tariffs/
     path("api/",include("mybusiness.urls")),  # /api/business
+    path('api/birthday/', include('birthday.urls')),
+
     # ==========================================
     # PAYMENT
     # ==========================================
