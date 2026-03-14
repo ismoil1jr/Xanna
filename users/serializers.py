@@ -142,22 +142,19 @@ class ProfileUpdateSerializer(serializers.ModelSerializer):
             "profile_image",
         )
     
+
     def validate_birth_date(self, value):
         """Tug'ilgan kun validatsiyasi"""
         if value:
             from datetime import date
-            if value > date.today():
-                raise serializers.ValidationError(
-                    "Tug'ilgan kun kelajakda bo'lishi mumkin emas"
-                )
-            
-            # 100 yoshdan katta bo'lmasligi
-            age = date.today().year - value.year
+            today = date.today()
+            age = today.year - value.year
             if age > 100:
                 raise serializers.ValidationError(
                     "Noto'g'ri tug'ilgan kun"
                 )
         return value
+
     
     def validate_profile_image(self, value):
         """Rasm validatsiyasi"""

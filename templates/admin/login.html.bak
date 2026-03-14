@@ -1,0 +1,566 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block extrastyle %}{{ block.super }}
+<style>
+/* ═══════════════════════════════════════════════════════════════════
+   Face ID Modal — Glassmorphism + Professional Animatsiyalar
+   ═══════════════════════════════════════════════════════════════════ */
+
+/* ── Trigger tugmasi ──────────────────────────────────────────────── */
+.faceid-trigger {
+  width: 100%; margin-top: 4px; padding: 12px;
+  border: none; border-radius: 10px; cursor: pointer;
+  font-size: 14px; font-weight: 700; letter-spacing: .4px;
+  background: linear-gradient(135deg, #1a73e8 0%, #0d47a1 100%);
+  color: #fff;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  box-shadow: 0 4px 15px rgba(26,115,232,.35);
+  transition: transform .2s, box-shadow .2s;
+}
+.faceid-trigger:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(26,115,232,.45);
+}
+.faceid-trigger svg { width: 22px; height: 22px; }
+
+.or-divider {
+  display: flex; align-items: center; gap: 12px;
+  margin: 20px 0 14px; color: #aaa; font-size: 12px;
+}
+.or-divider::before, .or-divider::after {
+  content: ""; flex: 1; height: 1px; background: #e0e0e0;
+}
+
+/* ── Modal overlay ─────────────────────────────────────────────────── */
+#faceid-modal {
+  display: none;
+  position: fixed; inset: 0; z-index: 99999;
+  background: rgba(5, 8, 20, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  align-items: center; justify-content: center;
+}
+#faceid-modal.open { display: flex; animation: fadeIn .25s ease; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* ── Asosiy glass karta ─────────────────────────────────────────────── */
+#faceid-card {
+  width: 360px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.13);
+  border-radius: 24px;
+  box-shadow:
+    0 8px 32px rgba(0,0,0,.5),
+    0 0 0 1px rgba(255,255,255,.05) inset;
+  padding: 28px 28px 22px;
+  display: flex; flex-direction: column; align-items: center; gap: 16px;
+  animation: slideUp .3s ease;
+  position: relative;
+}
+@keyframes slideUp { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* ── Başlık ─────────────────────────────────────────────────────────── */
+.fi-title {
+  color: #fff; font-size: 18px; font-weight: 700;
+  letter-spacing: .3px; margin: 0;
+}
+.fi-sub {
+  color: rgba(255,255,255,.55); font-size: 12px; margin: -10px 0 0; text-align: center;
+}
+
+/* ── Kamera oynasi ──────────────────────────────────────────────────── */
+#fi-cam-wrap {
+  position: relative; width: 100%; border-radius: 16px;
+  overflow: hidden; background: #000; line-height: 0;
+}
+#fi-video { width: 100%; display: block; border-radius: 16px; }
+
+/* Oval mask + scan chizig'i */
+#fi-oval-wrap {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  pointer-events: none;
+}
+#fi-oval {
+  width: 155px; height: 200px;
+  border: 2.5px solid rgba(100,180,255,.7);
+  border-radius: 50% 50% 44% 44% / 44% 44% 56% 56%;
+  box-shadow: 0 0 0 9999px rgba(0,0,0,.50);
+  position: relative; overflow: hidden;
+  transition: border-color .4s;
+}
+/* Scanning çizgisi */
+#fi-scan-line {
+  position: absolute; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, #64b4ff, transparent);
+  top: -2px; animation: scanMove 2s ease-in-out infinite;
+}
+@keyframes scanMove {
+  0%   { top: -2px;    opacity: 0; }
+  10%  { opacity: 1; }
+  90%  { opacity: 1; }
+  100% { top: 100%;   opacity: 0; }
+}
+#fi-oval.ok   { border-color: #00e676; box-shadow: 0 0 0 9999px rgba(0,0,0,.50), 0 0 20px #00e67666; }
+#fi-oval.fail { border-color: #ff1744; box-shadow: 0 0 0 9999px rgba(0,0,0,.50), 0 0 20px #ff174466; }
+
+/* ── Progress nuqtalari ─────────────────────────────────────────────── */
+#fi-dots {
+  display: flex; gap: 7px;
+}
+.fi-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: rgba(255,255,255,.2);
+  border: 1.5px solid rgba(255,255,255,.3);
+  transition: all .3s;
+}
+.fi-dot.active { background: #64b4ff; border-color: #64b4ff; box-shadow: 0 0 6px #64b4ff88; }
+.fi-dot.ok     { background: #00e676; border-color: #00e676; box-shadow: 0 0 6px #00e67688; }
+.fi-dot.fail   { background: #ff1744; border-color: #ff1744; box-shadow: 0 0 6px #ff174488; }
+
+/* ── Status matni ───────────────────────────────────────────────────── */
+#fi-status {
+  font-size: 13px; color: rgba(255,255,255,.7);
+  text-align: center; min-height: 18px; line-height: 1.4;
+  transition: color .3s;
+}
+#fi-status.ok   { color: #00e676; }
+#fi-status.fail { color: #ff5252; }
+#fi-status.info { color: #64b4ff; }
+
+/* Score bar */
+#fi-score-wrap {
+  width: 100%; height: 3px; background: rgba(255,255,255,.1);
+  border-radius: 2px; overflow: hidden;
+}
+#fi-score-bar {
+  height: 3px; width: 0%; border-radius: 2px;
+  background: linear-gradient(90deg, #1a73e8, #64b4ff);
+  transition: width .5s ease;
+}
+
+/* ── Bekor qilish tugmasi ───────────────────────────────────────────── */
+#fi-cancel {
+  background: transparent; border: 1px solid rgba(255,255,255,.2);
+  color: rgba(255,255,255,.55); border-radius: 8px;
+  padding: 8px 24px; font-size: 13px; cursor: pointer;
+  transition: all .2s; width: 100%;
+}
+#fi-cancel:hover { border-color: rgba(255,255,255,.45); color: #fff; }
+
+/* ════════════════════════════════════════════════════════════════════
+   ✅ Muvaffaqiyat kartasi
+   ════════════════════════════════════════════════════════════════════ */
+#fi-success-card {
+  display: none; flex-direction: column; align-items: center; gap: 14px;
+  animation: popIn .4s cubic-bezier(.175,.885,.32,1.275);
+}
+@keyframes popIn { from { transform: scale(.75); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* SVG checkmark */
+.fi-checkmark-svg { width: 80px; height: 80px; }
+.fi-check-circle {
+  stroke: #00e676; stroke-width: 3; fill: none;
+  stroke-dasharray: 166; stroke-dashoffset: 166;
+  animation: strokeDraw .6s cubic-bezier(.65,0,.45,1) forwards;
+}
+.fi-check-tick {
+  stroke: #00e676; stroke-width: 3; fill: none; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 48; stroke-dashoffset: 48;
+  animation: strokeDraw .4s cubic-bezier(.65,0,.45,1) .5s forwards;
+}
+@keyframes strokeDraw { to { stroke-dashoffset: 0; } }
+
+.fi-success-title {
+  color: #00e676; font-size: 20px; font-weight: 800; margin: 0;
+}
+.fi-success-name {
+  color: rgba(255,255,255,.85); font-size: 14px; margin: -8px 0 0;
+  font-weight: 600; text-align: center;
+}
+.fi-success-score {
+  background: rgba(0,230,118,.12); border: 1px solid rgba(0,230,118,.3);
+  border-radius: 20px; padding: 5px 18px;
+  font-size: 12px; color: #00e676; font-weight: 700; letter-spacing: .5px;
+}
+.fi-redirect-bar {
+  width: 100%; height: 3px; background: rgba(255,255,255,.1); border-radius: 2px; overflow: hidden;
+}
+.fi-redirect-fill {
+  height: 3px; background: #00e676; border-radius: 2px;
+  animation: fillToFull .9s linear forwards;
+}
+@keyframes fillToFull { from { width: 0% } to { width: 100% } }
+
+/* ════════════════════════════════════════════════════════════════════
+   ❌ Xato kartasi
+   ════════════════════════════════════════════════════════════════════ */
+#fi-error-card {
+  display: none; flex-direction: column; align-items: center; gap: 14px;
+  animation: shake .5s ease;
+}
+@keyframes shake {
+  0%,100%{ transform: translateX(0); }
+  20%    { transform: translateX(-8px); }
+  40%    { transform: translateX(8px); }
+  60%    { transform: translateX(-5px); }
+  80%    { transform: translateX(5px); }
+}
+
+.fi-error-svg { width: 80px; height: 80px; }
+.fi-err-circle {
+  stroke: #ff1744; stroke-width: 3; fill: none;
+  stroke-dasharray: 166; stroke-dashoffset: 166;
+  animation: strokeDraw .6s cubic-bezier(.65,0,.45,1) forwards;
+}
+.fi-err-line1, .fi-err-line2 {
+  stroke: #ff1744; stroke-width: 3; stroke-linecap: round; fill: none;
+  stroke-dasharray: 30; stroke-dashoffset: 30;
+  animation: strokeDraw .3s cubic-bezier(.65,0,.45,1) .5s forwards;
+}
+.fi-err-line2 { animation-delay: .55s; }
+
+.fi-error-title { color: #ff1744; font-size: 20px; font-weight: 800; margin: 0; }
+.fi-error-msg   {
+  color: rgba(255,255,255,.7); font-size: 12px; text-align: center;
+  background: rgba(255,23,68,.1); border: 1px solid rgba(255,23,68,.25);
+  border-radius: 8px; padding: 8px 14px; line-height: 1.5;
+}
+.fi-retry-btn {
+  background: linear-gradient(135deg, #ff1744, #c62828);
+  border: none; color: #fff; padding: 10px 28px;
+  border-radius: 8px; font-size: 14px; font-weight: 700;
+  cursor: pointer; width: 100%;
+  box-shadow: 0 4px 15px rgba(255,23,68,.35);
+  transition: transform .15s, box-shadow .15s;
+}
+.fi-retry-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(255,23,68,.45); }
+.fi-cancel-small {
+  background: transparent; border: 1px solid rgba(255,255,255,.15);
+  color: rgba(255,255,255,.45); border-radius: 8px; padding: 7px 20px;
+  font-size: 12px; cursor: pointer; width: 100%;
+}
+.fi-cancel-small:hover { border-color: rgba(255,255,255,.35); color: rgba(255,255,255,.7); }
+</style>
+{% endblock %}
+
+{% block content %}
+{# ── Standart admin login formasi ── #}
+{% if form.errors and not form.non_field_errors %}
+  <p class="errornote">
+    {% blocktranslate count counter=form.errors.items|length %}
+      Please correct the error below.
+    {% plural %}
+      Please correct the errors below.
+    {% endblocktranslate %}
+  </p>
+{% endif %}
+{% if form.non_field_errors %}
+  {% for error in form.non_field_errors %}<p class="errornote">{{ error }}</p>{% endfor %}
+{% endif %}
+{% if user.is_authenticated %}
+  <p class="errornote">
+    {% blocktranslate trimmed %}
+      You are authenticated as {{ username }}, but are not authorized to
+      access this page. Would you like to login to a different account?
+    {% endblocktranslate %}
+  </p>
+{% endif %}
+
+<div id="content-main">
+  <form action="{{ app_path }}" method="post" id="login-form">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    <div class="form-row">
+      {{ form.username.errors }}
+      <label for="{{ form.username.id_for_label }}">{% translate "Username" %}:</label>
+      {{ form.username }}
+    </div>
+    <div class="form-row">
+      {{ form.password.errors }}
+      <label for="{{ form.password.id_for_label }}">{% translate "Password" %}:</label>
+      {{ form.password }}
+      <input type="hidden" name="this_is_the_login_form" value="1">
+    </div>
+    {% url 'admin:password_reset' as pw_url %}
+    {% if pw_url %}
+      <div class="password-reset-link"><a href="{{ pw_url }}">{% translate "Forgotten your password or username?" %}</a></div>
+    {% endif %}
+    <div class="submit-row">
+      <input type="submit" value="{% translate 'Log in' %}">
+    </div>
+  </form>
+
+  <div class="or-divider">yoki</div>
+
+  <button class="faceid-trigger" id="open-faceid">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M9 9a3 3 0 0 1 6 0"/>
+      <path d="M8 16a5 5 0 0 0 8 0"/>
+      <circle cx="12" cy="12" r="9"/>
+      <circle cx="9" cy="12" r=".4" fill="currentColor"/>
+      <circle cx="15" cy="12" r=".4" fill="currentColor"/>
+    </svg>
+    Face ID bilan kirish
+  </button>
+</div>
+
+{# ════════════════════════════════════════════════════════════════════
+   FACE ID MODAL
+   ════════════════════════════════════════════════════════════════════ #}
+<div id="faceid-modal">
+  <div id="faceid-card">
+
+    {# ── 1. Skanerlash holati ── #}
+    <div id="fi-scan-state" style="display:flex;flex-direction:column;align-items:center;gap:16px;width:100%">
+      <p class="fi-title">Face ID</p>
+      <p class="fi-sub">Yuzingizni oval ichiga to'g'rilang</p>
+
+      <div id="fi-cam-wrap">
+        <video id="fi-video" autoplay playsinline muted></video>
+        <div id="fi-oval-wrap">
+          <div id="fi-oval">
+            <div id="fi-scan-line"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="fi-dots">
+        {% for i in "1234567" %}
+          <div class="fi-dot" id="fi-dot-{{ forloop.counter0 }}"></div>
+        {% endfor %}
+      </div>
+
+      <div id="fi-score-wrap"><div id="fi-score-bar"></div></div>
+
+      <div id="fi-status">Kamera yuklanmoqda…</div>
+
+      <button id="fi-cancel">✕ &nbsp; Bekor qilish</button>
+    </div>
+
+    {# ── 2. Muvaffaqiyat holati ── #}
+    <div id="fi-success-card">
+      <svg class="fi-checkmark-svg" viewBox="0 0 52 52">
+        <circle class="fi-check-circle" cx="26" cy="26" r="25"/>
+        <polyline class="fi-check-tick" points="14,26 22,34 38,18"/>
+      </svg>
+      <p class="fi-success-title">Kirish ruxsat etildi!</p>
+      <p class="fi-success-name" id="fi-success-name"></p>
+      <div class="fi-success-score" id="fi-success-score"></div>
+      <div class="fi-redirect-bar"><div class="fi-redirect-fill"></div></div>
+    </div>
+
+    {# ── 3. Xato holati ── #}
+    <div id="fi-error-card">
+      <svg class="fi-error-svg" viewBox="0 0 52 52">
+        <circle class="fi-err-circle" cx="26" cy="26" r="25"/>
+        <line  class="fi-err-line1"  x1="16" y1="16" x2="36" y2="36"/>
+        <line  class="fi-err-line2"  x1="36" y1="16" x2="16" y2="36"/>
+      </svg>
+      <p class="fi-error-title">Kirish rad etildi</p>
+      <div class="fi-error-msg" id="fi-error-msg"></div>
+      <button class="fi-retry-btn" id="fi-retry">↺ &nbsp; Qayta urinish</button>
+      <button class="fi-cancel-small" id="fi-cancel2">Bekor qilish</button>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block footer %}{{ block.super }}
+<script>
+(function () {
+"use strict";
+
+/* ── Sozlamalar ─────────────────────────────────────────────────────── */
+const TOTAL_FRAMES    = 7;      // serverga yuboriladigan kadrlar soni
+const FRAME_INTERVAL  = 380;   // kadrlar orasidagi millisekund
+const RETRY_DELAY     = 3200;  // xato keyin qayta urinish kechikishi
+
+/* ── DOM elementlari ─────────────────────────────────────────────── */
+const modal        = document.getElementById("faceid-modal");
+const openBtn      = document.getElementById("open-faceid");
+const scanState    = document.getElementById("fi-scan-state");
+const successCard  = document.getElementById("fi-success-card");
+const errorCard    = document.getElementById("fi-error-card");
+const video        = document.getElementById("fi-video");
+const oval         = document.getElementById("fi-oval");
+const statusEl     = document.getElementById("fi-status");
+const scoreBar     = document.getElementById("fi-score-bar");
+const cancelBtn    = document.getElementById("fi-cancel");
+const cancelBtn2   = document.getElementById("fi-cancel2");
+const retryBtn     = document.getElementById("fi-retry");
+const successName  = document.getElementById("fi-success-name");
+const successScore = document.getElementById("fi-success-score");
+const errorMsg     = document.getElementById("fi-error-msg");
+
+const dots = Array.from({length: TOTAL_FRAMES}, (_, i) =>
+  document.getElementById("fi-dot-" + i)
+);
+
+/* ── Holat ─────────────────────────────────────────────────────────── */
+let stream   = null;
+let running  = false;
+
+/* ── Yordamchi ────────────────────────────────────────────────────── */
+function setStatus(msg, cls = "") {
+  statusEl.textContent = msg;
+  statusEl.className   = cls;
+}
+function setOval(cls) { oval.className = cls; }
+function setScore(v)  { scoreBar.style.width = Math.min(100, v * 100) + "%"; }
+function resetDots()  { dots.forEach(d => { d.className = "fi-dot"; }); }
+function setDot(i, cls) { if (dots[i]) dots[i].className = "fi-dot " + cls; }
+
+function showState(which) {
+  scanState.style.display   = which === "scan"    ? "flex" : "none";
+  successCard.style.display = which === "success" ? "flex" : "none";
+  errorCard.style.display   = which === "error"   ? "flex" : "none";
+
+  // animatsiyani qayta ishga tushirish
+  [successCard, errorCard].forEach(el => {
+    el.style.animation = "none";
+    el.offsetHeight;   // reflow
+    el.style.animation = "";
+  });
+}
+
+/* ── Kamerani yopish ─────────────────────────────────────────────── */
+function closeModal() {
+  running = false;
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  modal.classList.remove("open");
+  showState("scan");
+  setOval(""); resetDots(); setScore(0);
+  setStatus("Kamera yuklanmoqda…");
+}
+
+/* ── Bitta kadr olish ────────────────────────────────────────────── */
+function captureFrame() {
+  const c = document.createElement("canvas");
+  c.width  = video.videoWidth  || 640;
+  c.height = video.videoHeight || 480;
+  c.getContext("2d").drawImage(video, 0, 0);
+  return c.toDataURL("image/jpeg", 0.82);
+}
+
+/* ── Asosiy skanerlash tsikli ─────────────────────────────────────── */
+async function runScan() {
+  if (!running) return;
+
+  resetDots();
+  setOval("");
+  setScore(0);
+  setStatus("Yuzingizni oval ichiga to'g'rilang…", "info");
+
+  const frames = [];
+
+  /* 1. TOTAL_FRAMES kadr yig'amiz */
+  for (let i = 0; i < TOTAL_FRAMES; i++) {
+    if (!running) return;
+
+    setDot(i, "active");
+    setStatus(`Skanerlash: ${i + 1} / ${TOTAL_FRAMES}`, "info");
+
+    await delay(i === 0 ? 700 : FRAME_INTERVAL);
+    if (!running) return;
+
+    frames.push(captureFrame());
+    setDot(i, "ok");
+  }
+
+  setOval("scanning");
+  setStatus("Tahlil qilinmoqda…", "info");
+
+  /* 2. Serverga yuborish */
+  let data;
+  try {
+    const res = await fetch("/face-auth/login/", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ images: frames }),
+    });
+    data = await res.json();
+  } catch {
+    data = { success: false, error: "Server bilan bog'lanishda xatolik.", code: "network" };
+  }
+
+  /* 3. Natija */
+  if (data.success) {
+    /* ✅ Muvaffaqiyat */
+    running = false;
+    setOval("ok");
+    dots.forEach(d => { d.className = "fi-dot ok"; });
+
+    successName.textContent  = data.user || "";
+    const pct = Math.round((data.avg_score || 0) * 100);
+    successScore.textContent = `Aniqlik: ${pct}%`;
+
+    showState("success");
+
+    setTimeout(() => { window.location.href = data.redirect || "/admin/"; }, 1000);
+
+  } else {
+    /* ❌ Xato */
+    setOval("fail");
+    dots.forEach(d => { d.className = "fi-dot fail"; });
+    if (data.avg_score) setScore(data.avg_score);
+
+    errorMsg.textContent = data.error || "Yuz tanilmadi.";
+
+    if (data.code === "liveness_fail") {
+      errorMsg.textContent = "🚫 " + data.error;
+    }
+
+    showState("error");
+  }
+}
+
+/* ── Kamerani ochish ─────────────────────────────────────────────── */
+async function startCamera() {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }
+    });
+  } catch (err) {
+    alert("Kamera ochilmadi: " + err.message);
+    closeModal();
+    return;
+  }
+  video.srcObject = stream;
+  await video.play();
+  setStatus("Yuzingizni oval ichiga to'g'rilang…", "info");
+  running = true;
+  runScan();
+}
+
+/* ── Hodisalar ───────────────────────────────────────────────────── */
+openBtn.addEventListener("click", () => {
+  showState("scan");
+  modal.classList.add("open");
+  startCamera();
+});
+
+cancelBtn.addEventListener("click",  closeModal);
+cancelBtn2.addEventListener("click", closeModal);
+
+retryBtn.addEventListener("click", () => {
+  showState("scan");
+  resetDots(); setOval(""); setScore(0);
+  running = true;
+  runScan();
+});
+
+// ESC tugmasi bilan yopish
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && modal.classList.contains("open")) closeModal();
+});
+
+/* ── Utility ─────────────────────────────────────────────────────── */
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+})();
+</script>
+{% endblock %}

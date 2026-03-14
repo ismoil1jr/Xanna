@@ -62,7 +62,12 @@ class RegisterAPIView(APIView):
     }
     """
     permission_classes = [AllowAny]
+
     
+    def get(self, request):
+        from django.http import HttpResponseRedirect
+        return HttpResponseRedirect('/')
+
     def post(self, request):
         # Validate
         serializer = RegisterSerializer(data=request.data)
