@@ -6,7 +6,7 @@ from django.http import JsonResponse
 from django.core.exceptions import PermissionDenied
 from django.utils import timezone
 
-from .models import Winner           # ← modelni shu yerdan import qilamiz
+from .models import Winner
 from tariffs.models import ClientTariff
 
 
@@ -27,6 +27,7 @@ class WinnerAdmin(admin.ModelAdmin):
         custom_urls = [
             path('spin/',  self.admin_site.admin_view(self.spin_winner),   name='winner_spin'),
             path('clear/', self.admin_site.admin_view(self.clear_winners), name='winner_clear'),
+            path('delete/<int:winner_id>/', self.admin_site.admin_view(self.delete_winner), name='winner_delete'),
         ]
         return custom_urls + urls
 
@@ -44,8 +45,16 @@ class WinnerAdmin(admin.ModelAdmin):
         today_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         today_count = Winner.objects.filter(selected_at__gte=today_start).count()
 
+        winner_user_ids = set(Winner.objects.values_list('user_id', flat=True))
+
+        eligible_count = ClientTariff.objects.filter(
+            status='active',
+            expires_at__gt=now
+        ).exclude(user_id__in=winner_user_ids).values('user').distinct().count()
+
         winners_data = [
             {
+                'id':     w.id,
                 'phone':  w.user.phone_number,
                 'tariff': w.tariff_name,
                 'time':   w.selected_at.strftime('%d.%m.%Y %H:%M'),
@@ -57,6 +66,7 @@ class WinnerAdmin(admin.ModelAdmin):
             'title':          "G'olib Tanlash",
             'active_count':   active_count,
             'today_count':    today_count,
+            'eligible_count': eligible_count,
             'winners':        winners_data,
             'has_permission': True,
         })
@@ -67,15 +77,20 @@ class WinnerAdmin(admin.ModelAdmin):
 
         now = timezone.now()
 
+        # ✅ G'olib bo'lgan userlarni chiqarib tashlaymiz
+        winner_user_ids = set(Winner.objects.values_list('user_id', flat=True))
+
         active_qs = ClientTariff.objects.filter(
             status='active',
             expires_at__gt=now
-        ).select_related('user', 'tariff')
+        ).exclude(user_id__in=winner_user_ids).select_related('user', 'tariff')
 
         if not active_qs.exists():
-            return JsonResponse({'success': False, 'error': 'Aktiv obunachi topilmadi'})
+            return JsonResponse({
+                'success': False,
+                'error': "Barcha aktiv obunachilar allaqachon g'olib bo'lgan!"
+            })
 
-        # Unique userlar pool
         seen = set()
         pool = []
         for ct in active_qs:
@@ -91,6 +106,7 @@ class WinnerAdmin(admin.ModelAdmin):
 
         return JsonResponse({
             'success':      True,
+            'winner_id':    w.id,
             'phone':        user.phone_number,
             'tariff':       tariff_name,
             'time':         w.selected_at.strftime('%d.%m.%Y %H:%M'),
@@ -102,6 +118,17 @@ class WinnerAdmin(admin.ModelAdmin):
             raise PermissionDenied
         Winner.objects.all().delete()
         return JsonResponse({'success': True})
+
+    def delete_winner(self, request, winner_id):
+        """Bitta g'olibni o'chirish — u qayta ishtirok eta oladi"""
+        if not request.user.is_staff:
+            raise PermissionDenied
+        try:
+            winner = Winner.objects.get(id=winner_id)
+            winner.delete()
+            return JsonResponse({'success': True})
+        except Winner.DoesNotExist:
+            return JsonResponse({'success': False, 'error': 'Topilmadi'})
 
 
 admin.site.register(Winner, WinnerAdmin)
